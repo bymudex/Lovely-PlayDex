@@ -1,6 +1,6 @@
 // لما تعدّل ملفات الموقع مش محتاج تغيّر حاجة: النت الأول، والكاش لو مفيش نت
-const CACHE='playdex-v3';
-const FILES=['./','index.html','manifest.webmanifest','favicon-48.png','apple-touch-icon.png'];
+const CACHE='playdex-v7';
+const FILES=['./','index.html','social.js','manifest.webmanifest','favicon-48.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c=>Promise.all(FILES.map(f=>c.add(f).catch(()=>{})))));

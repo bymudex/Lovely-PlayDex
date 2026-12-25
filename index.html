@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#1b0f33">
 <title>Lovely PlayDex</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -117,6 +117,32 @@ body:has(#game:not([hidden])){background:#0e0d14}body:has(#game:not([hidden]))::
 @keyframes up{to{transform:translateY(-45vh);opacity:0}}
 details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px;color:var(--mute);font-size:.92rem}summary{cursor:pointer;font-weight:700}
 .res button{background:none;flex:1;text-align:start;font-weight:700}.res button.no{text-decoration:line-through;color:var(--coral)}
+.app{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.bar{position:fixed;z-index:5;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);height:auto;overflow:visible;display:flex;gap:6px;padding:6px;background:#181722f2;border:1px solid var(--line);border-radius:99px;box-shadow:0 10px 30px #0008}
+.bar button{position:relative;background:none;padding:8px 22px;border-radius:99px;font-weight:700}.bar button:active{background:var(--card2)}
+.bar i,.friend i{font-style:normal;background:var(--coral);color:#fff;border-radius:99px;font-size:.72rem;padding:0 7px}.bar i{position:absolute;top:-6px;inset-inline-end:2px}
+.sheet{position:fixed;inset:0;z-index:10;background:#0e0d14;display:flex;flex-direction:column;max-width:440px;margin:auto;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));gap:10px}
+.sheet header{display:flex;justify-content:space-between;align-items:center;gap:8px}.tabs{display:flex;gap:4px}.tabs button{background:none;border-radius:99px;padding:6px 14px;font-weight:700;color:var(--mute)}.tabs button.on{background:var(--card2);color:var(--ink)}
+.sheet .body,.chat,.friends{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}.friends{overflow-y:auto}
+.title{display:flex;align-items:center;gap:10px}.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+.msg-row{align-self:flex-start;max-width:85%;background:var(--card);border-radius:16px;padding:8px 12px;display:flex;flex-direction:column;overflow-wrap:anywhere}.msg-row.me{align-self:flex-end;background:var(--card2)}
+.msg-row time{font-size:.68rem;color:var(--mute);align-self:flex-end}.who-name{background:none;color:var(--sun);font-weight:700;font-size:.82rem;text-align:start}
+.sheet form{display:flex;gap:8px}.send,.yes{background:var(--sun);color:#1b0f33;border-radius:14px;padding:8px 16px;font-weight:700;white-space:nowrap}
+.mycode{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:10px 14px}.mycode b{flex:1;letter-spacing:.12em;font-size:1.2rem}
+.friend{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.friend b{flex:1;min-width:0;overflow-wrap:anywhere}
+.friend b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#666;margin-inline-end:8px}.friend.on b::before{background:var(--mint)}
+.empty{color:var(--mute);text-align:center;margin:auto;padding:16px}
+.menu{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end;justify-content:center}.menu>div{width:100%;max-width:440px;background:var(--card);border-radius:22px 22px 0 0;padding:18px;display:flex;flex-direction:column;gap:8px;text-align:center}.menu button{padding:11px;border-radius:14px;background:var(--card2)}
+.cards,.toasts{position:fixed;z-index:30;left:14px;right:14px;max-width:412px;margin:auto;display:flex;flex-direction:column;gap:8px}.cards{top:max(10px,env(safe-area-inset-top))}.toasts{bottom:90px;pointer-events:none;text-align:center}
+.toast,.invite{background:var(--ink);color:#1b0f33;border-radius:14px;padding:10px 14px;font-weight:700;box-shadow:0 10px 30px #0008}
+.invite{display:flex;align-items:center;gap:8px}.invite p{flex:1}.invite .ghost{color:var(--ink)}
+.chip[data-id]{cursor:pointer}
+.menu form{display:flex;flex-direction:column;gap:8px}.menu input{text-align:start}.menu p{color:var(--mute);font-size:.9rem}.menu .send{background:var(--sun)}.menu .google{background:#fff;color:#1b0f33;font-weight:700}
+.bar button{padding-inline:16px;white-space:nowrap}
+.gate{position:fixed;inset:0;z-index:25;overflow-y:auto;background:var(--bg);display:flex;padding:20px}.gate>div{margin:auto;width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.gate h2{font-size:2rem}.gate form{display:flex;flex-direction:column;gap:12px}.gate button{padding:12px;border-radius:14px;font-weight:700}.gate .send{background:var(--coral)}.gate .new{background:var(--card2)}.gate .google{background:#fff;color:#1b0f33}.gate p{color:var(--mute)}
+.gate .birth{display:flex;flex-direction:column;gap:4px;text-align:start;margin:0}.gate input[type=date]{min-height:52px}
+.friend{flex-wrap:wrap}.friend .ghost,.friend .yes{padding:6px 12px;font-size:.9rem}.ghost.del{color:var(--coral)}
 </style>
 </head>
 <body>
@@ -124,29 +150,29 @@ details{background:var(--card);border:1px solid var(--line);border-radius:14px;p
   <section id="home">
     <header class="brand">
       <h1 dir="ltr">Lovely <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15.5 3 8.8C3 6 5.2 4 7.7 4c1.8 0 3.400 1 4.300 2.6C12.9 5 14.500 4 16.300 4 18.800 4 21 6 21 8.800 21 15.500 12 21 12 21z"/></svg><span>PlayDex</span></h1>
-      <p>العبوا سوا، حتى لو كل واحد في مكان</p>
+      <p>العبوا معًا، حتى لو كان كل منكم في مكان</p>
     </header>
     <div class="panel">
       <label for="name">اسمك</label>
-      <input id="name" maxlength="14" placeholder="اكتب اسمك" autocomplete="nickname">
-      <button class="btn" id="create">اعمل غرفة</button>
-      <div class="or">أو ادخل بكود</div>
+      <input id="name" maxlength="14" placeholder="أدخل اسمك" autocomplete="nickname">
+      <button class="btn" id="create">إنشاء غرفة</button>
+      <div class="or">أو انضم برمز الغرفة</div>
       <form class="join" id="joinForm">
-        <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="كود الغرفة" autocomplete="off">
-        <button class="btn mint">ادخل</button>
+        <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="رمز الغرفة" autocomplete="off">
+        <button class="btn mint">انضمام</button>
       </form>
       <p class="msg" id="msg" role="alert"></p>
     </div>
-    <h2>على نفس الموبايل</h2>
+    <h2>على الجهاز نفسه</h2>
     <div class="games" id="localGames"></div>
   </section>
 
   <section id="room" hidden>
     <div class="top"><button class="ghost" id="leave">خروج</button><span class="pill" id="net"></span></div>
     <div class="ticket">
-      <span>كود الغرفة</span>
+      <span>رمز الغرفة</span>
       <div class="digits" id="digits"></div>
-      <button class="btn sun" id="share">ابعت الكود</button>
+      <button class="btn sun" id="share">مشاركة الرمز</button>
     </div>
     <div class="players" id="players"></div>
     <p class="msg" id="roomMsg" role="status"></p>
@@ -175,7 +201,7 @@ const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const MARK=['<svg class="x" viewBox="0 0 100 100" aria-label="X"><path d="M22 22 78 78M78 22 22 78"/></svg>','<svg class="o" viewBox="0 0 100 100" aria-label="O"><circle cx="50" cy="50" r="31"/></svg>'];
 
 const xo={
-  id:'xo',name:'إكس أو',rules:'بالدور، كل لاعب يحط علامته. أول واحد يعمل تلاتة في صف أو عمود أو قطر يكسب.',desc:'تلاتة في صف وتكسب',color:'var(--coral)',players:2,
+  id:'xo',name:'إكس أو',rules:'يضع كل لاعب علامته بالتناوب، ويفوز أول من يكمل ثلاثًا في صف أو عمود أو قطر.',desc:'أكمل ثلاثة في صف لتفوز',color:'var(--coral)',players:2,
   icon:'<svg viewBox="0 0 34 34"><path d="M5 5l9 9M14 5l-9 9M20 20l9 9M29 20l-9 9"/><circle cx="24.5" cy="9.5" r="5"/><circle cx="9.5" cy="24.5" r="5"/></svg>',
   init:()=>({cells:Array(9).fill(null),turn:0,first:0,score:[0,0],win:null,line:null}),
   move(s,seat,a){
@@ -210,7 +236,7 @@ const xo={
     const mine=!c.local&&s.win===c.seat,watch=!c.local&&c.seat<0;
     el.querySelector('.status').textContent=
       s.win===-1?'تعادل':
-      s.win!==null?(mine?'مبروك، كسبت!':'الجولة لـ '+c.names[s.win]):
+      s.win!==null?(mine?'مبروك، لقد فزت!':'فاز بالجولة '+c.names[s.win]):
       !c.local&&s.turn===c.seat?'دورك':'دور '+c.names[s.turn];
     el.querySelector('.again').hidden=s.win===null||watch;
   }
@@ -240,8 +266,8 @@ function tally(s,active){
   return{...s,phase:'done',pts,score:s.score.map((v,p)=>v+pts[p].reduce((a,b)=>a+b,0))};
 }
 const toVote=s=>({...s,phase:'vote',votes:{},ok:{}});
-const bus={id:'bus',name:'أتوبيس كومبليت',desc:'حرف وتايمر ونقط',color:'var(--sun)',players:4,online:true,
-  rules:'اكتب في كل خانة كلمة بتبدأ بالحرف. بعد الوقت كله بيراجع إجابات الباقيين: دوس على الكلمة الغلط، ولو أغلب الباقيين رفضوها متتحسبش. الكلمة الفريدة ١٠ والمتكررة ٥.',
+const bus={id:'bus',name:'أتوبيس كومبليت',desc:'حرف ووقت ونقاط',color:'var(--sun)',players:4,online:true,
+  rules:'اكتب في كل خانة كلمة تبدأ بالحرف. بعد انتهاء الوقت يراجع الجميع الإجابات: اضغط على الكلمة الخاطئة، وإذا رفضها أغلب اللاعبين فلا تُحتسب. للكلمة الفريدة ١٠ نقاط وللمكررة ٥.',
   icon:'<svg viewBox="0 0 34 34"><rect x="5" y="5" width="24" height="21" rx="5"/><path d="M5 17h24M10 26v4M24 26v4M11 22h.1M23 22h.1"/></svg>',
   init:()=>({phase:'idle',round:0,letter:'',ans:{},votes:{},ok:{},score:[0,0,0,0]}),
   // بتكمل المرحلة لو كل اللي قاعدين خلصوا
@@ -288,16 +314,16 @@ const bus={id:'bus',name:'أتوبيس كومبليت',desc:'حرف وتايمر
         hero.append(make('span','letter',s.letter),sec);
         const grid=make('div','fields');
         CATS.forEach((n,i)=>{const f=make('label','',n),x=make('input');x.maxLength=20;x.placeholder=s.letter+'…';x.value=keep[i]||'';x.disabled=s.phase!=='play'||c.seat<0;f.append(x);grid.append(f)});
-        const b=make('button','btn sun',s.phase==='play'?'أتوبيس كومبليت!':'كمّل من غير الباقي');
+        const b=make('button','btn sun',s.phase==='play'?'أتوبيس كومبليت!':'المتابعة دون انتظار الباقين');
         b.onclick=()=>root._send(s.phase==='play'?{stop:true,r:s.round}:{force:true});
         root.append(hero,grid,b);
         const tick=()=>{const left=Math.max(0,Math.ceil((root._end-Date.now())/1000));sec.textContent=left;arc.style.strokeDashoffset=90-left;if(!left){clearInterval(root._t);root._send({stop:true,r:s.round})}};
         if(s.phase==='play')root._t=setInterval(()=>root.isConnected?tick():clearInterval(root._t),500);
       }else if(s.phase==='idle'){
-        root.append(make('p','intro','حرف واحد، ٦ خانات، ٩٠ ثانية'));
+        root.append(make('p','intro','حرف واحد و٦ خانات و٩٠ ثانية'));
       }else{
         const voting=s.phase==='vote',canVote=voting&&c.seat>=0&&!s.ok[c.seat];
-        if(voting)root.append(make('p','intro','حرف '+s.letter+' · دوس على أي كلمة غلط عشان ترفضها'));
+        if(voting)root.append(make('p','intro','حرف '+s.letter+' · اضغط على أي كلمة خاطئة لرفضها'));
         c.names.forEach((n,p)=>{
           if(n===null)return;
           const card=make('div','res'),head=make('h2','',n),grid=make('div');head.append(make('span','',voting&&s.ok[p]?'✓':s.score[p]));
@@ -315,8 +341,8 @@ const bus={id:'bus',name:'أتوبيس كومبليت',desc:'حرف وتايمر
         });
       }
       if(s.phase==='idle'||s.phase==='done'){const b=make('button','btn mint',s.round?'دور جديد':'ابدأ');b.onclick=()=>root._send({start:true});root.append(b)}
-      if(canVoteNow(s,c)){const b=make('button','btn mint','خلصت مراجعة');b.onclick=()=>root._send({done:true,r:s.round});root.append(b)}
-      if(s.phase==='vote'&&c.seat===0){const b=make('button','ghost','احسب النقط دلوقتي');b.onclick=()=>root._send({force:true});root.append(b)}
+      if(canVoteNow(s,c)){const b=make('button','btn mint','أنهيت المراجعة');b.onclick=()=>root._send({done:true,r:s.round});root.append(b)}
+      if(s.phase==='vote'&&c.seat===0){const b=make('button','ghost','احتساب النقاط الآن');b.onclick=()=>root._send({force:true});root.append(b)}
     }
     root._send=c.send;
     if(s.phase==='collect'&&c.seat>=0&&!s.ans[c.seat])c.send({ans:[...root.querySelectorAll('input')].map(i=>i.value),r:s.round});
@@ -335,7 +361,7 @@ function spot(p,v,i){
   return rot([v-50,7],p);
 }
 const canGo=(v,d)=>v<0?d===6:v+d<=56;
-const ludo={id:'ludo',name:'ليدو',rules:'لازم ٦ عشان تخرج قطعة، والـ٦ بتديك رمية كمان. لو وقفت على قطعة غيرك ترجعها البيت، ماعدا الخانات اللي عليها علامة. أول واحد يدخل الأربعة يكسب.',desc:'ارمي النرد واسبق للبيت',color:'var(--mint)',players:4,
+const ludo={id:'ludo',name:'ليدو',rules:'تحتاج إلى ٦ لإخراج قطعة، وتمنحك الـ٦ رمية إضافية. إذا وقفت على قطعة منافس تعود إلى بيتها، باستثناء الخانات المعلَّمة. يفوز أول من يُدخل قطعه الأربع.',desc:'ارمِ النرد وكن أول الواصلين',color:'var(--mint)',players:4,
   icon:'<svg viewBox="0 0 34 34"><rect x="5" y="5" width="24" height="24" rx="7"/><path d="M11.5 11.5h.1M22.5 11.5h.1M17 17h.1M11.5 22.5h.1M22.5 22.5h.1"/></svg>',
   init:()=>({turn:0,die:null,last:null,win:null,tok:[0,1,2,3].map(()=>[-1,-1,-1,-1])}),
   sync(s,active){return active.includes(s.turn)||!active.length?s:{...s,turn:active.find(p=>p>s.turn)??active[0],die:null}},
@@ -364,7 +390,7 @@ const ludo={id:'ludo',name:'ليدو',rules:'لازم ٦ عشان تخرج قط�
     let root=el.querySelector('.ludog');
     if(!root){
       root=document.createElement('div');root.className='ludog';
-      root.innerHTML='<div class="who"></div><div class="frame"><svg viewBox="0 0 15 15" direction="ltr"></svg></div><div class="dock"><button class="die" aria-label="ارمي النرد"></button><p></p></div><button class="ghost">عدّي دور اللي فصل</button>';
+      root.innerHTML='<div class="who"></div><div class="frame"><svg viewBox="0 0 15 15" direction="ltr"></svg></div><div class="dock"><button class="die" aria-label="ارمِ النرد"></button><p></p></div><button class="ghost">تخطي دور اللاعب غير المتصل</button>';
       el.replaceChildren(root);
     }
     const turn=s.turn,has=p=>p<c.names.length&&c.names[p]!==null,mine=c.local||c.seat===turn,svg=root.querySelector('svg'),die=root.querySelector('.die'),skip=root.querySelector('.ghost');
@@ -396,7 +422,7 @@ const ludo={id:'ludo',name:'ليدو',rules:'لازم ٦ عشان تخرج قط�
     die.innerHTML=Array.from({length:9},(_,i)=>`<i${dots.includes(i)?' class="d"':''}></i>`).join('');
     const can=s.win!==null||(mine&&s.die===null);
     die.disabled=!can;die.style.borderColor=COL[s.win??turn];
-    root.querySelector('p').textContent=s.win!==null?'الفايز: '+c.names[s.win]+' · دوس للعب تاني':s.die!==null?(mine?'اختار قطعة':c.names[turn]+' بيختار'):mine?'دوس على النرد':'دور '+c.names[turn];
+    root.querySelector('p').textContent=s.win!==null?'الفائز: '+c.names[s.win]+' · اضغط للعب مرة أخرى':s.die!==null?(mine?'اختر قطعة':c.names[turn]+' يختار قطعة'):mine?'اضغط على النرد':'دور '+c.names[turn];
     die.onclick=()=>c.send(s.win!==null?{again:true}:{roll:true});
     skip.hidden=!(c.seat===0&&!c.local&&c.away===turn);
     skip.onclick=()=>c.send({skip:true});
@@ -426,11 +452,12 @@ function firebase(){
   return loading||(loading=(async()=>{
     const [A,U,D]=await Promise.all(['app','auth','database'].map(n=>import(SDK+n+'.js')));
     const app=A.initializeApp(firebaseConfig);
-    // لكل تبويب حساب مجهول لوحده، وبيفضل معاه بعد الـreload
-    const auth=U.initializeAuth(app,{persistence:U.browserSessionPersistence});
+    // حساب مجهول ثابت على الجهاز عشان قائمة الأصدقاء متضيعش
+    const auth=U.initializeAuth(app,{persistence:U.browserLocalPersistence});
     await auth.authStateReady();
-    const user=auth.currentUser||(await U.signInAnonymously(auth)).user;
-    F={D,db:D.getDatabase(app),uid:user.uid};
+    // لا يوجد دخول كضيف: بدون حساب يبقى uid فارغًا
+    const user=auth.currentUser;
+    F={D,U,auth,db:D.getDatabase(app),uid:user&&!user.isAnonymous?user.uid:null};
     return F;
   })().catch(e=>{loading=null;throw e}));
 }
@@ -549,12 +576,12 @@ function receive(m){
       const ps=m.room.players;
       if(!ps.some(p=>p.id===S.id)){
         if(S.joined)hello();
-        else if(ps.length>=MAX&&ps.every(p=>p.id&&p.on))leave('الغرفة مليانة');
+        else if(ps.length>=MAX&&ps.every(p=>p.id&&p.on))leave('الغرفة ممتلئة');
         return;
       }
       S.joined=true;S.hostAt=Date.now();S.room=m.room;save();render();
-    }else if(m.k==='full'&&m.to===S.id){leave('الغرفة مليانة')}
-    else if(m.k==='closed'&&S.joined){leave('صاحب الغرفة قفلها')}
+    }else if(m.k==='full'&&m.to===S.id){leave('الغرفة ممتلئة')}
+    else if(m.k==='closed'&&S.joined){leave('أغلق مالك الغرفة الغرفة')}
   }
 }
 // seat هنا رقم الكرسي في الغرفة
@@ -642,7 +669,7 @@ function render(){
   if(!S){screen('home');return}
   const r=S.room,host=S.role==='host';
   const hostLost=!host&&S.joined&&Date.now()-S.hostAt>9000;
-  const net=!S.online?'بيتصل…':hostLost?'مستني صاحب الغرفة…':!S.joined?'بيدوّر على الغرفة…':'متصل';
+  const net=!S.online?'جارٍ الاتصال…':hostLost?'في انتظار مالك الغرفة…':!S.joined?'جارٍ البحث عن الغرفة…':'متصل';
   for(const el of [$('net'),$('net2')]){el.hidden=false;el.textContent=net;el.classList.toggle('ok',net==='متصل')}
   const g=S.joined&&gameById(r.game);
   if(g){
@@ -653,7 +680,7 @@ function render(){
     const list=g.players===2?[0,1].map(i=>r.players[seats[i]]||null):r.players.map(p=>p.id?p:null);
     if(waiting&&g.players===2)list[1]=null;
     const away=list.find(p=>p&&!p.on);
-    $('gameMsg').textContent=waiting?'مستني لاعب تاني':away?away.name+' مش متصل دلوقتي':seat<0?'أنت بتتفرج':'';
+    $('gameMsg').textContent=waiting?'في انتظار لاعب آخر':away?away.name+' غير متصل حاليًا':seat<0?'أنت تشاهد':'';
     $('rules').textContent=g.rules;$('reacts').hidden=false;
     g.view($('stage'),r.data,{
       seat,local:false,
@@ -668,17 +695,17 @@ function render(){
   $('digits').replaceChildren(...[...S.code].map(d=>{const i=document.createElement('i');i.textContent=d;return i}));
   $('players').replaceChildren(...(r?r.players.filter(p=>p.id):[]).map(p=>{
     const c=document.createElement('span');c.className='chip'+(p.on?'':' off');
-    c.textContent=p.name+(p.id===S.id?' (أنت)':'')+(p.on?'':' · فصل');return c;
+    c.dataset.id=p.id;c.textContent=p.name+(p.id===S.id?' (أنت)':'')+(p.on?'':' · غير متصل');return c;
   }));
   const count=r?r.players.filter(p=>p.on).length:0;
   $('roomMsg').textContent=
-    !S.joined?(Date.now()-S.since>10000?'مفيش رد. اتأكد من الكود، وإن صاحب الغرفة فاتح الصفحة.':''):
-    count<2?'ابعت الكود ومتقفلش الصفحة':host?'اختار لعبة':'مستني صاحب الغرفة يختار لعبة';
+    !S.joined?(Date.now()-S.since>10000?'لا يوجد رد. تأكد من الرمز ومن أن مالك الغرفة يفتح الصفحة.':''):
+    count<2?'شارك الرمز وأبقِ الصفحة مفتوحة':host?'اختر لعبة':'في انتظار أن يختار مالك الغرفة لعبة';
   // الكروت بتترسم من جديد بس لما حاجة تتغير، عشان الضغطة متضيعش
   const key=[host,S.joined,count>=2].join();
   if($('roomGames').dataset.key!==key){
     $('roomGames').dataset.key=key;
-    $('roomGames').replaceChildren(...GAMES.map(game=>card(game,host?'العب':'',!host||count<2,()=>{
+    $('roomGames').replaceChildren(...GAMES.map(game=>card(game,host?'ابدأ':'',!host||count<2,()=>{
       const room=S.room;
       if(room.dataFor!==game.id){room.dataFor=game.id;room.data=game.init()}
       room.game=game.id;changed();
@@ -690,20 +717,21 @@ function render(){
 let busy=false;
 async function online(job){
   if(busy||S)return;
-  busy=true;$('msg').textContent='بيتصل…';
+  busy=true;$('msg').textContent='جارٍ الاتصال…';
   try{
     await firebase();
+    if(!F.uid){$('msg').textContent='سجّل الدخول أولًا';busy=false;return}
     $('msg').textContent='';
     await job();
   }catch(e){
     console.warn(e);
-    $('msg').textContent=/permission/i.test(e.message)?'السيرفر رفض الطلب. اتأكد إن قواعد الأمان منشورة.':'معرفتش أتصل بالسيرفر. اتأكد من النت وجرب تاني.';
+    $('msg').textContent=/permission/i.test(e.message)?'رفض الخادم الطلب. تأكد من نشر قواعد الأمان.':'تعذّر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.';
   }
   busy=false;
 }
 const randomCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
 $('create').onclick=()=>online(async()=>{
-  const name=myName('صاحب الغرفة'),id=F.uid;
+  const name=myName('مالك الغرفة'),id=F.uid;
   let code,error;
   for(let i=0;i<3;i++){            // لو الكود محجوز نجرب غيره
     code=randomCode();
@@ -711,14 +739,18 @@ $('create').onclick=()=>online(async()=>{
   }
   if(error)throw error;
   await F.D.remove(roomRef(code,'inbox')).catch(warn);
+  await F.D.remove(roomRef(code,'chat')).catch(warn);
   await F.D.set(roomRef(code,'t'),F.D.serverTimestamp());
   open({role:'host',code,id,name,room:{players:[{id,name,on:true}],game:null,data:null,dataFor:null}});
 });
 $('joinForm').onsubmit=e=>{
   e.preventDefault();
   const code=$('code').value;
-  if(!/^[1-9]\d{5}$/.test(code)){$('msg').textContent='الكود 6 أرقام';return}
-  online(()=>open({role:'guest',code,id:F.uid,name:myName('ضيف'),room:null}));
+  if(!/^[1-9]\d{5}$/.test(code)){$('msg').textContent='الرمز يتكون من 6 أرقام';return}
+  online(async()=>{
+    if((await F.D.get(roomRef(code,'host'))).val()===F.uid){$('msg').textContent='لا يمكنك الانضمام إلى غرفتك من الجهاز نفسه';return}
+    open({role:'guest',code,id:F.uid,name:myName('ضيف'),room:null});
+  });
 };
 // الأرقام العربي بتتحول إنجليزي تلقائي
 $('code').oninput=e=>{e.target.value=e.target.value.replace(/[٠-٩۰-۹]/g,d=>d.charCodeAt(0)&15).replace(/\D/g,'')};
@@ -729,10 +761,10 @@ $('back').onclick=()=>{
   else leave();
 };
 $('share').onclick=async()=>{
-  const text='ادخل غرفتي في Lovely PlayDex بالكود '+S.code,url=location.href.split('#')[0]+'#'+S.code,b=$('share');
+  const text='انضم إلى غرفتي في Lovely PlayDex بالرمز '+S.code,url=location.href.split('#')[0]+'#'+S.code,b=$('share');
   try{
     if(navigator.share)await navigator.share({text,url});
-    else{await navigator.clipboard.writeText(text+' '+url);b.textContent='اتنسخ';setTimeout(()=>b.textContent='ابعت الكود',1500)}
+    else{await navigator.clipboard.writeText(text+' '+url);b.textContent='تم النسخ';setTimeout(()=>b.textContent='مشاركة الرمز',1500)}
   }catch{}
 };
 
@@ -742,12 +774,13 @@ const showMute=()=>$('mute').textContent=muted?'🔇':'🔊';
 $('mute').onclick=()=>{muted=!muted;try{localStorage.setItem('lpdMute',muted?'1':'0')}catch{}showMute()};
 showMute();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-for(const g of GAMES)$('localGames').append(card(g,g.online?'أونلاين':'العب',!!g.online,()=>{L={game:g,data:g.init()};render();scrollTo(0,0)}));
+for(const g of GAMES)$('localGames').append(card(g,g.online?'عبر الإنترنت':'ابدأ',!!g.online,()=>{L={game:g,data:g.init()};render();scrollTo(0,0)}));
 try{$('name').value=localStorage.getItem('lpdName')||''}catch{}
 if(/^#[1-9]\d{5}$/.test(location.hash))$('code').value=location.hash.slice(1);
 // لو الموبايل عمل reload للصفحة، نرجع لنفس الغرفة
 let old=null;try{old=JSON.parse(store.get('lpd'))}catch{}
 if(old&&/^\d{6}$/.test(old.code))online(()=>{if(old.id===F.uid)open(old)});
 </script>
+<script src="social.js"></script>
 </body>
 </html>

@@ -1,0 +1,385 @@
+'use strict';
+/* الدردشة والأصدقاء والدعوات. يعتمد على المتغيرات المعرّفة في index.html */
+(()=>{
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const button=(text,cls,onclick)=>{const b=el('button',cls,text);b.type='button';b.onclick=onclick;return b};
+const EXPIRE=10*60*1000;
+
+let me=null,myCode='',started=false,starting=false;
+let friends=[],users={},notes={},userOff={};
+let tab='global',dmWith=null,chatOff=null,roomOff=null,roomCode=null,roomSeen=null,roomUnread=0;
+let hidden=[];try{hidden=JSON.parse(localStorage.getItem('lpdHidden'))||[]}catch{}
+
+const R=path=>F.D.ref(F.db,path);
+const name=()=>clean($('name').value)||'لاعب';
+const fail=e=>{console.warn(e.message);toast(/permission/i.test(e.message)?'تعذّر تنفيذ الطلب. تأكد من نشر قواعد الأمان الجديدة.':'تعذّر الاتصال. حاول مرة أخرى.')};
+const pair=uid=>[me,uid].sort().join('_');
+const userName=uid=>(users[uid]&&users[uid].name)||'لاعب';
+
+/* ---------- الواجهة ---------- */
+const bar=el('nav','bar'),sheet=el('div','sheet'),toasts=el('div','toasts'),menu=el('div','menu');
+sheet.hidden=menu.hidden=true;
+const chatBtn=button('الدردشة','',()=>show(S?'room':'global')),friendBtn=button('الأصدقاء','',()=>show('friends'));
+const chatBadge=el('i'),friendBadge=el('i');chatBtn.append(chatBadge);friendBtn.append(friendBadge);bar.append(chatBtn,friendBtn,button('الحساب','',()=>account()));
+
+const head=el('header'),tabs=el('div','tabs'),body=el('div','body');
+const tabButtons={global:button('العامة','',()=>show('global')),room:button('الغرفة','',()=>show('room')),friends:button('الأصدقاء','',()=>show('friends'))};
+tabs.append(...Object.values(tabButtons));
+head.append(tabs,button('إغلاق','ghost',close));
+
+const chatView=el('div','chat'),chatTitle=el('div','title'),list=el('div','msgs'),form=el('form'),input=el('input'),send=el('button','send','إرسال');
+input.maxLength=200;input.placeholder='اكتب رسالتك';input.autocomplete='off';input.setAttribute('aria-label','رسالتك');
+form.append(input,send);chatView.append(chatTitle,list,form);
+
+const friendView=el('div','friends'),mine=el('div','mycode'),codeText=el('b','','…');
+const copy=button('نسخ','ghost',async()=>{try{await navigator.clipboard.writeText(myCode);toast('تم نسخ المعرّف')}catch{toast(myCode)}});
+mine.append(el('span','','معرّفك:'),codeText,copy);
+const addForm=el('form'),addInput=el('input');
+addInput.inputMode='numeric';addInput.maxLength=8;addInput.placeholder='معرّف الصديق (8 أرقام)';addInput.setAttribute('aria-label','معرّف الصديق');
+addForm.append(addInput,el('button','send','إضافة صديق'));
+const requests=el('div'),friendList=el('div');
+friendView.append(mine,addForm,requests,friendList);
+body.append(chatView,friendView);sheet.append(head,body);
+document.body.append(bar,sheet,menu,toasts);
+
+function toast(text){
+  const t=el('div','toast',text);toasts.append(t);setTimeout(()=>t.remove(),3500);
+}
+function actions(title,items){
+  const box=el('div');box.append(el('b','',title),...items.map(([label,fn])=>button(label,'',()=>{menu.hidden=true;fn()})),button('إلغاء','ghost',()=>menu.hidden=true));
+  menu.replaceChildren(box);menu.hidden=false;
+}
+menu.onclick=e=>{if(e.target===menu)menu.hidden=true};
+
+/* ---------- البدء والحساب ---------- */
+async function start(){
+  if(started||starting)return;
+  starting=true;
+  try{
+    await firebase();
+    gate.hidden=!!F.uid;
+    try{F.uid?localStorage.setItem('lpdAuthed','1'):localStorage.removeItem('lpdAuthed')}catch{}
+    if(!F.uid){starting=false;return}
+    me=F.uid;
+    checkBirth();
+    showLogout();
+    const D=F.D;
+    D.onValue(R('.info/connected'),s=>{
+      if(s.val()!==true)return;
+      D.onDisconnect(R('users/'+me+'/online')).set(false).then(()=>D.update(R('users/'+me),{online:true,name:name()})).catch(fail);
+    });
+    D.onValue(R('friends/'+me),s=>{friends=Object.keys(s.val()||{});watchUsers();draw()},fail);
+    D.onValue(R('notes/'+me),s=>{notes=s.val()||{};handleNotes();draw()},fail);
+    myCode=(await D.get(R('users/'+me+'/fc'))).val()||await newCode();
+    codeText.textContent=myCode;
+    started=true;draw();
+  }catch(e){fail(e)}
+  starting=false;
+}
+async function newCode(){
+  let error;
+  for(let i=0;i<4;i++){
+    const code=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000);
+    try{await F.D.set(R('fcodes/'+code),me);await F.D.set(R('users/'+me+'/fc'),code);return code}catch(e){error=e}
+  }
+  throw error;
+}
+function watchUsers(){
+  for(const id in userOff)if(!friends.includes(id)){userOff[id]();delete userOff[id]}
+  for(const id of friends)if(!userOff[id])userOff[id]=F.D.onValue(R('users/'+id),s=>{users[id]=s.val()||{};draw()},fail);
+}
+$('name').addEventListener('change',()=>{if(started)F.D.update(R('users/'+me),{name:name()}).catch(fail)});
+
+/* ---------- تسجيل الدخول ---------- */
+// Firebase يحتاج بريدًا، فنصنع واحدًا داخليًا من اسم المستخدم
+const mail=u=>u+'@users.lovely-playdex.app';
+const AUTH_ERRORS={
+  'auth/email-already-in-use':'اسم المستخدم محجوز. اختر اسمًا آخر.',
+  'auth/invalid-credential':'اسم المستخدم أو كلمة المرور غير صحيحة.',
+  'auth/weak-password':'كلمة المرور ضعيفة. استخدم 6 أحرف على الأقل.',
+  'auth/operation-not-allowed':'طريقة الدخول هذه غير مفعّلة في Firebase.',
+  'auth/unauthorized-domain':'أضف رابط الموقع إلى Authorized domains في Firebase.',
+  'auth/popup-blocked':'المتصفح منع نافذة Google. اسمح بالنوافذ المنبثقة.',
+  'auth/too-many-requests':'محاولات كثيرة. حاول بعد قليل.'
+};
+const authFail=e=>{
+  console.warn(e.code||e.message);
+  if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast(AUTH_ERRORS[e.code]||'تعذّر تسجيل الدخول. حاول مرة أخرى.');
+};
+// بعد تغيير الحساب نعيد تحميل الصفحة ليبدأ كل شيء بالحساب الجديد
+function finish(displayName){
+  try{
+    if(displayName)localStorage.setItem('lpdName',clean(displayName));
+    localStorage.setItem('lpdAuthed','1');
+  }catch{}
+  if(S)leave();
+  location.reload();
+}
+async function google(){
+  const {U,auth}=F,provider=new U.GoogleAuthProvider(),resolver=U.browserPopupRedirectResolver,user=auth.currentUser;
+  try{
+    // الضيف يُربط بحسابه فلا يفقد أصدقاءه
+    const result=await(user&&user.isAnonymous?U.linkWithPopup(user,provider,resolver):U.signInWithPopup(auth,provider,resolver));
+    finish(result.user.displayName||result.user.providerData?.[0]?.displayName);
+  }catch(e){
+    if(e.code!=='auth/credential-already-in-use')return authFail(e);
+    try{const r=await U.signInWithCredential(auth,U.GoogleAuthProvider.credentialFromError(e));finish(r.user.displayName)}catch(err){authFail(err)}
+  }
+}
+const validBirth=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>='1900-01-01'&&v<=new Date().toISOString().slice(0,10);
+// تاريخ الميلاد خاص: لا يقرؤه إلا صاحب الحساب
+const saveBirth=(uid,v)=>F.D.set(R('private/'+uid+'/birth'),v);
+let signingUp=false;
+async function password(username,pass,create,birth){
+  const {U,auth}=F,user=auth.currentUser;
+  username=username.trim().toLowerCase();
+  if(!/^[a-z0-9_]{3,16}$/.test(username))return toast('اسم المستخدم من 3 إلى 16: حروف إنجليزية أو أرقام أو _');
+  if(pass.length<6)return toast(AUTH_ERRORS['auth/weak-password']);
+  if(create&&!validBirth(birth))return toast('أدخل تاريخ ميلاد صحيحًا.');
+  signingUp=true;
+  try{
+    if(!create)await U.signInWithEmailAndPassword(auth,mail(username),pass);
+    else if(user&&user.isAnonymous)await U.linkWithCredential(user,U.EmailAuthProvider.credential(mail(username),pass));
+    else await U.createUserWithEmailAndPassword(auth,mail(username),pass);
+    if(create)await saveBirth(auth.currentUser.uid,birth).catch(fail);   // لو فشل نطلبه بعد الدخول
+    finish(username);
+  }catch(e){signingUp=false;authFail(e)}
+}
+async function logout(){
+  if(!confirm('هل تريد تسجيل الخروج؟'))return;
+  try{
+    await F.D.update(R('users/'+me),{online:false});
+    if(S)leave();
+    await F.U.signOut(F.auth);
+    try{localStorage.removeItem('lpdAuthed')}catch{}
+    location.reload();
+  }catch(e){authFail(e)}
+}
+function account(){
+  const user=F&&F.auth.currentUser;
+  if(!user||user.isAnonymous)return;
+  const internal=user.email&&user.email.endsWith('@users.lovely-playdex.app');
+  const box=el('div');
+  box.append(el('b','','حسابك'),el('p','',internal?'اسم المستخدم: '+user.email.split('@')[0]:'حساب Google: '+(user.email||'')),button('تسجيل الخروج','',logout),button('إغلاق','ghost',()=>menu.hidden=true));
+  menu.replaceChildren(box);menu.hidden=false;
+}
+
+/* ---------- شاشة الدخول (إلزامية) ---------- */
+const gate=el('div','gate');
+const field=(type,label,auto)=>{const i=el('input');i.type=type;i.placeholder=label;i.autocomplete=auto;i.setAttribute('aria-label',label);return i};
+const birthField=()=>{
+  const wrap=el('label','birth','تاريخ الميلاد'),i=field('date','تاريخ الميلاد','bday');
+  i.min='1900-01-01';i.max=new Date().toISOString().slice(0,10);wrap.append(i);return[wrap,i];
+};
+const ready=fn=>()=>{if(F)return fn();start();toast('جارٍ الاتصال، حاول بعد لحظات.')};
+function gateScreen(mode){
+  const box=el('div'),f=el('form'),[birthWrap,birth]=birthField();
+  box.append(el('h2','','Lovely PlayDex'));
+  if(mode==='birth'){      // حساب Google أو حساب قديم بلا تاريخ ميلاد
+    f.append(birthWrap,el('button','send','حفظ ومتابعة'),button('تسجيل الخروج','new',logout));
+    f.onsubmit=async e=>{
+      e.preventDefault();
+      if(!validBirth(birth.value))return toast('أدخل تاريخ ميلاد صحيحًا.');
+      try{await saveBirth(F.uid,birth.value);gate.hidden=true}catch(err){fail(err)}
+    };
+    box.append(el('p','','أدخل تاريخ ميلادك لإكمال حسابك'),f);
+  }else{
+    const create=mode==='signup';
+    const u=field('text','اسم المستخدم (بالإنجليزية)','username'),p=field('password','كلمة المرور',create?'new-password':'current-password');
+    u.maxLength=16;u.autocapitalize='none';
+    f.append(u,...(create?[birthWrap]:[]),p,el('button','send',create?'إنشاء الحساب':'تسجيل الدخول'),
+      button(create?'لدي حساب بالفعل':'إنشاء حساب جديد','new',()=>gateScreen(create?'login':'signup')));
+    f.onsubmit=e=>{e.preventDefault();ready(()=>password(u.value,p.value,create,birth.value))()};
+    box.append(el('p','',create?'أنشئ حسابك':'سجّل الدخول للمتابعة'),f,button('المتابعة باستخدام Google','google',ready(google)));
+  }
+  gate.replaceChildren(box);
+}
+gateScreen('login');
+async function checkBirth(){
+  if(signingUp)return;
+  try{
+    if(!(await F.D.get(R('private/'+me+'/birth'))).exists()){gateScreen('birth');gate.hidden=false}
+  }catch(e){fail(e)}
+}
+
+// من سبق له الدخول لا تظهر له الشاشة أثناء التحميل (ويستطيع اللعب دون إنترنت)
+try{gate.hidden=localStorage.getItem('lpdAuthed')==='1'}catch{}
+document.body.append(gate);
+const account_row=el('div','top');account_row.hidden=true;
+function showLogout(){
+  const user=F.auth.currentUser,label=user.email&&user.email.endsWith('@users.lovely-playdex.app')?user.email.split('@')[0]:user.email||'';
+  account_row.replaceChildren(el('span','pill ok',label),button('تسجيل الخروج','ghost',logout));
+  account_row.hidden=false;
+}
+$('home').prepend(account_row);
+
+/* ---------- الطلبات والدعوات ---------- */
+const note=(to,type,extra={})=>F.D.set(R('notes/'+to+'/'+me+'/'+type),{name:name(),t:F.D.serverTimestamp(),...extra});
+const drop=(from,type)=>F.D.remove(R('notes/'+me+'/'+from+'/'+type)).catch(fail);
+
+async function request(uid){
+  if(!started)return toast('جارٍ الاتصال، حاول بعد لحظات.');
+  if(uid===me)return toast('هذا هو معرّفك أنت.');
+  if(friends.includes(uid))return toast('هذا اللاعب في قائمة أصدقائك بالفعل.');
+  if(notes[uid]&&notes[uid].friend)return accept(uid);
+  try{await note(uid,'friend');toast('تم إرسال طلب الصداقة')}catch(e){fail(e)}
+}
+async function accept(uid){
+  try{
+    await F.D.update(R(''),{
+      ['friends/'+me+'/'+uid]:true,['friends/'+uid+'/'+me]:true,
+      ['notes/'+me+'/'+uid+'/friend']:null,['notes/'+uid+'/'+me+'/accept']:{name:name(),t:F.D.serverTimestamp()}
+    });
+    toast('تمت إضافة الصديق');
+  }catch(e){fail(e)}
+}
+function removeFriend(uid){
+  if(confirm('هل تريد حذف '+userName(uid)+' من أصدقائك؟'))
+    F.D.update(R(''),{['friends/'+me+'/'+uid]:null,['friends/'+uid+'/'+me]:null}).catch(fail);
+}
+function join(code){
+  if(!/^[1-9]\d{5}$/.test(code))return;
+  if(S&&S.code===code)return toast('أنت داخل هذه الغرفة بالفعل.');
+  if(S&&!confirm('ستغادر غرفتك الحالية. هل تريد المتابعة؟'))return;
+  if(S||L)leave();
+  close();$('code').value=code;$('joinForm').requestSubmit();
+}
+function handleNotes(){
+  for(const from in notes){
+    const n=notes[from];
+    if(n.accept){toast(n.accept.name+' قبل طلب الصداقة');drop(from,'accept')}
+    for(const type of ['invite','join'])if(n[type]&&Date.now()-n[type].t>EXPIRE)drop(from,type);
+    if(n.msg&&dmWith===from&&!sheet.hidden)drop(from,'msg');
+  }
+}
+// بطاقات الدعوة وطلب الانضمام تظهر أعلى الشاشة حتى يتم الرد عليها
+const cards=el('div','cards');document.body.append(cards);
+function drawCards(){
+  const out=[];
+  for(const from in notes){
+    const {invite,join:ask}=notes[from];
+    const card=(text,yes,type)=>{const c=el('div','invite');c.append(el('p','',text),button('قبول','yes',yes),button('رفض','ghost',()=>drop(from,type)));out.push(c)};
+    if(invite&&Date.now()-invite.t<EXPIRE)card(invite.name+' يدعوك إلى غرفته',()=>{drop(from,'invite');join(String(invite.code))},'invite');
+    if(ask&&Date.now()-ask.t<EXPIRE)card(ask.name+' يطلب الانضمام إليك',()=>{
+      if(!S)return toast('أنشئ غرفة أولًا ثم اقبل الطلب.');
+      note(from,'invite',{code:S.code}).then(()=>{drop(from,'join');toast('تم إرسال الدعوة')}).catch(fail);
+    },'join');
+  }
+  cards.replaceChildren(...out);
+}
+
+/* ---------- الدردشة ---------- */
+const lastMessages=(path,fn)=>F.D.onValue(F.D.query(R(path),F.D.limitToLast(50)),s=>fn(Object.entries(s.val()||{})),fail);
+function renderMessages(items){
+  const nearEnd=list.scrollHeight-list.scrollTop-list.clientHeight<80;
+  const rows=items.map(([,m])=>m).filter(m=>!hidden.includes(m.u)).map(m=>{
+    const row=el('div','msg-row'+(m.u===me?' me':''));
+    if(m.u!==me&&!dmWith){
+      const who=button(m.n,'who-name',()=>actions(m.n,[
+        ['إضافة صديق',()=>request(m.u)],
+        ['إخفاء رسائله',()=>{hidden.push(m.u);try{localStorage.setItem('lpdHidden',JSON.stringify(hidden))}catch{}subscribe()}]
+      ]));
+      row.append(who);
+    }
+    row.append(el('span','',m.x),el('time','',new Date(m.t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})));
+    return row;
+  });
+  list.replaceChildren(...(rows.length?rows:[el('p','empty','لا توجد رسائل بعد')]));
+  if(nearEnd||items.at(-1)?.[1].u===me)list.scrollTop=list.scrollHeight;
+}
+const chatPath=()=>dmWith?'dm/'+pair(dmWith):tab==='room'&&S?'rooms/'+S.code+'/chat':'chat/global';
+function subscribe(){
+  if(chatOff){chatOff();chatOff=null}
+  if(!started||sheet.hidden||(tab==='friends'&&!dmWith))return;
+  list.replaceChildren(el('p','empty','جارٍ التحميل…'));list.scrollTop=0;
+  chatOff=lastMessages(chatPath(),renderMessages);
+}
+let lastSent=0;
+form.onsubmit=async e=>{
+  e.preventDefault();
+  const x=input.value.trim().slice(0,200);
+  if(!x||!started)return;
+  if(Date.now()-lastSent<2000)return toast('انتظر ثانيتين بين الرسائل.');
+  lastSent=Date.now();input.value='';
+  const path=chatPath(),message={u:me,n:name(),x,t:F.D.serverTimestamp()},id=F.D.push(R(path)).key;
+  const changes={[path+'/'+id]:message};
+  if(path==='chat/global')changes['chatLast/'+me]=F.D.serverTimestamp();
+  try{
+    await F.D.update(R(''),changes);
+    if(dmWith)await note(dmWith,'msg');
+  }catch(err){input.value=x;fail(err)}
+};
+addForm.onsubmit=async e=>{
+  e.preventDefault();
+  const code=addInput.value.replace(/[٠-٩۰-۹]/g,d=>d.charCodeAt(0)&15).trim();
+  if(!/^\d{8}$/.test(code))return toast('المعرّف يتكون من 8 أرقام.');
+  if(!started)return toast('جارٍ الاتصال، حاول بعد لحظات.');
+  try{
+    const uid=(await F.D.get(R('fcodes/'+code))).val();
+    if(!uid)return toast('لا يوجد لاعب بهذا المعرّف.');
+    addInput.value='';await request(uid);
+  }catch(err){fail(err)}
+};
+
+/* ---------- الرسم ---------- */
+function show(next,dm=null){
+  start();
+  tab=next==='room'&&!S?'global':next;dmWith=dm;
+  sheet.hidden=false;
+  if(tab==='room')roomUnread=0;
+  if(dm&&notes[dm]&&notes[dm].msg)drop(dm,'msg');
+  draw();subscribe();
+}
+function close(){sheet.hidden=true;dmWith=null;subscribe();draw()}
+function drawFriends(){
+  const asks=Object.entries(notes).filter(([,n])=>n.friend).map(([from,n])=>{
+    const row=el('div','friend');row.append(el('b','',n.friend.name+' يريد إضافتك'),button('قبول','yes',()=>accept(from)),button('رفض','ghost',()=>drop(from,'friend')));return row;
+  });
+  requests.replaceChildren(...(asks.length?[el('h3','','طلبات الصداقة'),...asks]:[]));
+  const rows=friends.slice().sort((a,b)=>!!users[b]?.online-!!users[a]?.online).map(uid=>{
+    const row=el('div','friend'+(users[uid]?.online?' on':'')),label=el('b','',userName(uid));
+    if(notes[uid]?.msg)label.append(el('i','','جديد'));
+    row.append(label,button('دردشة','yes',()=>show('friends',uid)),
+      S?button('دعوة','ghost',()=>note(uid,'invite',{code:S.code}).then(()=>toast('تم إرسال الدعوة')).catch(fail))
+       :button('طلب انضمام','ghost',()=>note(uid,'join').then(()=>toast('تم إرسال طلب الانضمام')).catch(fail)),
+      button('حذف','ghost del',()=>removeFriend(uid)));
+    return row;
+  });
+  friendList.replaceChildren(el('h3','','أصدقائي'),...(rows.length?rows:[el('p','empty','لم تضف أصدقاء بعد. شارك معرّفك معهم.')]));
+}
+function badge(node,n){node.textContent=n>9?'9+':n||'';node.hidden=!n}
+function draw(){
+  const values=Object.values(notes),unreadDm=values.filter(n=>n.msg).length;
+  badge(chatBadge,roomUnread);badge(friendBadge,values.filter(n=>n.friend).length+unreadDm);
+  drawCards();
+  if(sheet.hidden)return;
+  tabButtons.room.hidden=!S;
+  for(const k in tabButtons)tabButtons[k].classList.toggle('on',k===tab);
+  const chatting=tab!=='friends'||!!dmWith;
+  chatView.hidden=!chatting;friendView.hidden=chatting;
+  chatTitle.replaceChildren();chatTitle.hidden=!dmWith;
+  if(dmWith)chatTitle.append(button('رجوع','ghost',()=>show('friends')),el('b','',userName(dmWith)));
+  if(!chatting)drawFriends();
+}
+
+// إضافة صديق بالضغط على اسمه داخل الغرفة
+$('players').addEventListener('click',e=>{
+  const chip=e.target.closest('.chip');
+  if(chip&&chip.dataset.id&&chip.dataset.id!==me)actions(chip.textContent,[['إضافة صديق',()=>request(chip.dataset.id)]]);
+});
+// متابعة دردشة الغرفة لإظهار عدد الرسائل الجديدة
+setInterval(()=>{
+  if(!started){if(navigator.onLine&&!document.hidden&&!(F&&!F.uid))start();return}
+  const code=S&&S.joined?S.code:null;
+  if(code===roomCode)return;
+  if(roomOff){roomOff();roomOff=null}
+  roomCode=code;roomSeen=null;roomUnread=0;
+  if(code)roomOff=lastMessages('rooms/'+code+'/chat',items=>{
+    const last=items.at(-1)?.[0]||'';
+    if(roomSeen!==null&&last>roomSeen&&items.at(-1)[1].u!==me&&(sheet.hidden||tab!=='room'))roomUnread++;
+    roomSeen=last;draw();
+  });
+  if(tab==='room'&&!sheet.hidden)show('room');else draw();
+},1000);
+start();
+})();
