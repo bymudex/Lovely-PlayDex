@@ -21,7 +21,7 @@ const userName=uid=>(users[uid]&&users[uid].name)||'لاعب';
 const bar=el('nav','bar'),sheet=el('div','sheet'),toasts=el('div','toasts'),menu=el('div','menu');
 sheet.hidden=menu.hidden=true;
 const chatBtn=button('الدردشة','',()=>show(S?'room':'global')),friendBtn=button('الأصدقاء','',()=>show('friends'));
-const chatBadge=el('i'),friendBadge=el('i');chatBtn.append(chatBadge);friendBtn.append(friendBadge);bar.append(chatBtn,friendBtn,button('الحساب','',()=>account()));
+const chatBadge=el('i'),friendBadge=el('i');chatBadge.hidden=friendBadge.hidden=true;chatBtn.append(chatBadge);friendBtn.append(friendBadge);bar.append(chatBtn,friendBtn,button('الحساب','',()=>account()));
 
 const head=el('header'),tabs=el('div','tabs'),body=el('div','body');
 const tabButtons={global:button('العامة','',()=>show('global')),room:button('الغرفة','',()=>show('room')),friends:button('الأصدقاء','',()=>show('friends'))};
