@@ -104,6 +104,7 @@ const AUTH_ERRORS={
 };
 const authFail=e=>{
   console.warn(e.code||e.message);
+  if(!e.code)alert('DEBUG\n'+e.message+'\n'+String(e.stack).slice(0,600));   // مؤقت لتشخيص الخطأ
   if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast(AUTH_ERRORS[e.code]||'تعذّر تسجيل الدخول: '+(e.code||e.message));
 };
 // بعد تغيير الحساب نعيد تحميل الصفحة ليبدأ كل شيء بالحساب الجديد
