@@ -142,7 +142,12 @@ details{background:var(--card);border:1px solid var(--line);border-radius:14px;p
 .msg-row{flex:none;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .quote{display:flex;flex-direction:column;border-inline-start:3px solid var(--sun);background:#0004;border-radius:8px;padding:3px 8px;font-size:.82rem;color:var(--mute)}.quote b{color:var(--sun)}
 .replybar{display:flex;align-items:center;gap:8px;background:var(--card);border-inline-start:3px solid var(--sun);border-radius:12px;padding:6px 10px}.replybar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem}
-.voice{background:none;font-weight:700;text-align:start;padding:2px 0}.mic{background:var(--card2);border-radius:14px;padding:8px 13px}.rectime{flex:1;align-self:center;color:var(--coral);font-weight:700}
+.voice{background:none;font-weight:700;text-align:start;padding:2px 0}.mic{background:var(--card2);border-radius:14px;padding:8px 12px;display:grid;place-items:center}.mic svg{width:22px;height:22px}
+.msg-row{transition:transform .28s cubic-bezier(.22,1,.36,1)}.msg-row.dragging{transition:none}
+.menu{animation:fade .22s ease-out}.menu>div{animation:rise .3s cubic-bezier(.22,1,.36,1)}
+.menu.closing{animation:fade .2s ease-in reverse forwards;pointer-events:none}.menu.closing>div{animation:none;transform:translateY(100%);transition:transform .2s ease-in}
+.replybar{animation:slide .22s cubic-bezier(.22,1,.36,1)}
+@keyframes fade{from{opacity:0}}@keyframes rise{from{transform:translateY(100%)}}@keyframes slide{from{opacity:0;transform:translateY(8px)}}.rectime{flex:1;align-self:center;color:var(--coral);font-weight:700}
 .menu form{display:flex;flex-direction:column;gap:8px}.menu input{text-align:start}.menu p{color:var(--mute);font-size:.9rem}.menu .send{background:var(--sun)}.menu .google{background:#fff;color:#1b0f33;font-weight:700}
 .bar button{padding-inline:16px;white-space:nowrap}
 .gate{position:fixed;inset:0;z-index:25;overflow-y:auto;background:var(--bg);display:flex;padding:20px}.gate>div{margin:auto;width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px;text-align:center}

@@ -32,8 +32,9 @@ const chatView=el('div','chat'),chatTitle=el('div','title'),list=el('div','msgs'
 input.maxLength=200;input.placeholder='اكتب رسالتك';input.autocomplete='off';input.setAttribute('aria-label','رسالتك');
 // شريط الرد والتسجيل
 const replyBar=el('div','replybar'),replyText=el('span'),recTime=el('span','rectime');
-const mic=button('🎤','mic',()=>record()),recCancel=button('إلغاء','ghost',()=>stopRecord(false));
+const mic=button('','mic',()=>record()),recCancel=button('إلغاء','ghost',()=>stopRecord(false));
 mic.setAttribute('aria-label','تسجيل صوتي');
+mic.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg>';
 replyBar.append(replyText,button('✕','ghost',()=>setReply(null)));
 replyBar.hidden=recTime.hidden=recCancel.hidden=true;
 form.append(input,recTime,recCancel,mic,send);chatView.append(chatTitle,list,replyBar,form);
@@ -52,11 +53,20 @@ document.body.append(bar,sheet,menu,toasts);
 function toast(text){
   const t=el('div','toast',text);toasts.append(t);setTimeout(()=>t.remove(),3500);
 }
-function actions(title,items){
-  const box=el('div');box.append(el('b','',title),...items.map(([label,fn])=>button(label,'',()=>{menu.hidden=true;fn()})),button('إلغاء','ghost',()=>menu.hidden=true));
-  menu.replaceChildren(box);menu.hidden=false;
+let menuTimer=0;
+function openMenu(box){
+  clearTimeout(menuTimer);menu.classList.remove('closing');menu.replaceChildren(box);menu.hidden=false;
 }
-menu.onclick=e=>{if(e.target===menu)menu.hidden=true};
+function closeMenu(){
+  if(menu.hidden)return;
+  clearTimeout(menuTimer);menu.classList.add('closing');
+  menuTimer=setTimeout(()=>{menu.hidden=true;menu.classList.remove('closing')},200);
+}
+function actions(title,items){
+  const box=el('div');box.append(el('b','',title),...items.map(([label,fn])=>button(label,'',()=>{closeMenu();fn()})),button('إلغاء','ghost',closeMenu));
+  openMenu(box);
+}
+menu.onclick=e=>{if(e.target===menu)closeMenu()};
 
 /* ---------- البدء والحساب ---------- */
 async function start(){
@@ -167,8 +177,8 @@ function account(){
   if(!user||user.isAnonymous)return;
   const internal=user.email&&user.email.endsWith('@users.lovely-playdex.app');
   const box=el('div');
-  box.append(el('b','','حسابك'),el('p','',internal?'اسم المستخدم: '+user.email.split('@')[0]:'حساب Google: '+(user.email||'')),button('تسجيل الخروج','',logout),button('إغلاق','ghost',()=>menu.hidden=true));
-  menu.replaceChildren(box);menu.hidden=false;
+  box.append(el('b','','حسابك'),el('p','',internal?'اسم المستخدم: '+user.email.split('@')[0]:'حساب Google: '+(user.email||'')),button('تسجيل الخروج','',logout),button('إغلاق','ghost',closeMenu));
+  openMenu(box);
 }
 
 /* ---------- شاشة الدخول (إلزامية) ---------- */
@@ -347,7 +357,7 @@ function swipe(row,m){
   let x=null,y=0,dx=0,moved=false;
   const end=ok=>{
     if(x===null)return;
-    x=null;row.style.transform='';
+    x=null;row.classList.remove('dragging');row.style.transform='';
     if(ok&&dx>55)setReply(m);
     dx=0;
   };
@@ -356,8 +366,8 @@ function swipe(row,m){
     if(x===null)return;
     const mx=e.clientX-x;
     if(Math.abs(mx)>10&&Math.abs(mx)>Math.abs(e.clientY-y)){
-      if(!moved)row.setPointerCapture(e.pointerId);
-      moved=true;dx=Math.max(0,Math.min(mx,80));row.style.transform='translateX('+dx+'px)';
+      if(!moved){row.setPointerCapture(e.pointerId);row.classList.add('dragging')}
+      moved=true;dx=Math.max(0,mx);row.style.transform='translateX('+90*(1-Math.exp(-dx/90))+'px)';   // مقاومة بتزيد مع السحب
     }
   });
   row.addEventListener('pointerup',()=>end(true));
