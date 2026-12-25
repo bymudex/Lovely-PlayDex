@@ -1,12 +1,16 @@
 // لما تعدّل ملفات الموقع مش محتاج تغيّر حاجة: النت الأول، والكاش لو مفيش نت
-const CACHE='playdex-v16';
-const FILES=['./','index.html','social.js','manifest.webmanifest','favicon-48.png','apple-touch-icon.png'];
+const CACHE='playdex-v17';
+const FILES=['./','index.html','social.js','games.js','manifest.webmanifest','favicon-48.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c=>Promise.all(FILES.map(f=>c.add(f).catch(()=>{})))));
 });
 self.addEventListener('activate',e=>{
   e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('playdex-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type:'window'}).then(l=>l[0]?l[0].focus():self.clients.openWindow('./')));
 });
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;

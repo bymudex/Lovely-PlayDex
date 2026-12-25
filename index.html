@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#1b0f33">
 <title>Lovely PlayDex</title>
+<meta name="description" content="العبوا معًا، حتى لو كان كل منكم في مكان">
+<meta property="og:title" content="Lovely PlayDex">
+<meta property="og:description" content="العبوا معًا، حتى لو كان كل منكم في مكان">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bymudex.github.io/Lovely-PlayDex/">
+<meta property="og:image" content="https://bymudex.github.io/Lovely-PlayDex/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon-48.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -150,6 +157,13 @@ details{background:var(--card);border:1px solid var(--line);border-radius:14px;p
 @keyframes fade{from{opacity:0}}@keyframes rise{from{transform:translateY(100%)}}@keyframes slide{from{opacity:0;transform:translateY(8px)}}.rectime{flex:1;align-self:center;color:var(--coral);font-weight:700}
 .menu form{display:flex;flex-direction:column;gap:8px}.menu input{text-align:start}.menu p{color:var(--mute);font-size:.9rem}.menu .send{background:var(--sun)}.menu .google{background:#fff;color:#1b0f33;font-weight:700}
 .bar button{padding-inline:16px;white-space:nowrap}
+.av{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#1b0f33;font-weight:700;font-size:.85rem;margin-inline-end:6px;vertical-align:middle}
+.ask{margin:auto;width:min(320px,calc(100% - 40px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:22px 18px 18px;text-align:center;box-shadow:0 20px 60px #000a}
+.ask[open]{animation:pop .22s cubic-bezier(.22,1,.36,1)}.ask::backdrop{background:#0009}
+.ask h3{font-size:1.3rem;overflow-wrap:anywhere}.ask p{color:var(--mute);margin:4px 0 18px;overflow-wrap:anywhere}
+.ask div{display:flex;gap:10px}.ask button{flex:1;border-radius:14px;padding:10px;font:800 1.05rem/1.5 var(--display)}
+.ask .ok{background:var(--coral);color:#1b0f33;box-shadow:0 4px 0 var(--coral-d)}.ask .no{background:var(--card2);color:var(--ink);box-shadow:0 4px 0 var(--line)}
+@keyframes pop{from{opacity:0;transform:scale(.92)}}
 .gate{position:fixed;inset:0;z-index:25;overflow-y:auto;background:var(--bg);display:flex;padding:20px}.gate>div{margin:auto;width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px;text-align:center}
 .gate h2{font-size:2rem}.gate form{display:flex;flex-direction:column;gap:12px}.gate button{padding:12px;border-radius:14px;font-weight:700}.gate .send{background:var(--coral)}.gate .new{background:var(--card2)}.gate .google{background:#fff;color:#1b0f33}.gate p{color:var(--mute)}
 .gate .birth{display:flex;flex-direction:column;gap:4px;text-align:start;margin:0}.gate input[type=date]{min-height:52px}
@@ -218,6 +232,7 @@ a.ghost{color:inherit;text-decoration:underline;align-self:center}
       <h1 dir="ltr">Lovely <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15.5 3 8.8C3 6 5.2 4 7.7 4c1.8 0 3.400 1 4.300 2.6C12.9 5 14.500 4 16.300 4 18.800 4 21 6 21 8.800 21 15.500 12 21 12 21z"/></svg><span>PlayDex</span></h1>
       <p>العبوا معًا، حتى لو كان كل منكم في مكان</p>
     </header>
+    <p id="record" class="pill" hidden></p>
     <div class="panel">
       <label for="name">اسمك</label>
       <input id="name" maxlength="14" placeholder="أدخل اسمك" autocomplete="nickname">
@@ -256,6 +271,7 @@ a.ghost{color:inherit;text-decoration:underline;align-self:center}
   </section>
 </main>
 
+<script src="games.js"></script>
 <script>
 /* أيقونات مرسومة بالكود بدل الإيموجي */
 const face=p=>'<circle cx="12" cy="12" r="10"/>'+p;
@@ -565,7 +581,7 @@ const ludo={id:'ludo',name:'ليدو',rules:'تحتاج إلى ٦ لإخراج �
     skip.onclick=()=>c.send({skip:true});
   }
 };
-const GAMES=[xo,bus,ludo];
+const GAMES=[xo,bus,ludo,...MORE];
 const gameById=id=>GAMES.find(g=>g.id===id);
 
 function card(g,tag,disabled,onclick){
@@ -744,6 +760,17 @@ function beep(freq,dur=.12,delay=0){
 }
 const buzz=ms=>{if(!muted&&navigator.vibrate)try{navigator.vibrate(ms)}catch{}};
 document.addEventListener('pointerdown',()=>{try{audio=audio||new AudioContext();audio.resume()}catch{}});
+record();
+// سجل الفوز في إكس أو وليدو، محفوظ على الجهاز
+function record(won){
+  let r=[0,0];
+  try{
+    r=JSON.parse(localStorage.getItem('lpdRecord'))||r;
+    if(won!==undefined){r[won?0:1]++;localStorage.setItem('lpdRecord',JSON.stringify(r))}
+  }catch{}
+  $('record').textContent='سجلك: '+r[0]+' فوز و'+r[1]+' خسارة';
+  $('record').hidden=!(r[0]+r[1]);
+}
 // بيتنادي مع كل رسم، وبيرن بس لما الحالة تتغير
 function cue(g,s,seat){
   const mine=g.id==='bus'?s.phase==='play'||s.phase==='vote':s.win===null&&s.turn===seat;
@@ -751,6 +778,7 @@ function cue(g,s,seat){
   if(state===lastCue)return;
   const first=!lastCue;lastCue=state;
   if(first||seat<0)return;
+  if(g.id!=='bus'&&s.win!==null&&s.win>=0)record(s.win===seat);
   if(g.id!=='bus'&&s.win===seat){[523,659,784].forEach((f,i)=>beep(f,.18,i*.12));buzz([60,40,120])}
   else if(mine){beep(660);beep(880,.15,.1);buzz(80)}
 }
@@ -822,7 +850,7 @@ function render(){
     $('rules').textContent=g.rules;$('reacts').hidden=false;
     g.view($('stage'),r.data,{
       seat,local:false,
-      names:list.map(p=>p?String(p.name):g.players===2?'…':null),away:away?list.indexOf(away):-1,
+      names:list.map(p=>p?String(p.name):g.players===2?'…':null),away:away?list.indexOf(away):-1,gone:list.map(p=>!!p&&!p.on),
       send:a=>{if(!S)return;if(host)play(me,a);else S.link.send({k:'move',id:S.id,a})}
     });
     cue(g,r.data,seat);

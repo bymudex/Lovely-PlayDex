@@ -50,6 +50,18 @@ friendView.append(mine,addForm,requests,friendList);
 body.append(chatView,friendView);sheet.append(head,body);
 document.body.append(bar,sheet,menu,toasts);
 
+// نافذة تأكيد بشكل التطبيق بدل confirm بتاعة المتصفح
+function ask(title,text,yes){
+  return new Promise(done=>{
+    const d=el('dialog','ask'),row=el('div');
+    const no=button('إلغاء','no',()=>d.close());
+    row.append(button(yes,'ok',()=>d.close('yes')),no);
+    d.append(el('h3','',title),el('p','',text),row);
+    d.onclick=e=>{if(e.target===d)d.close()};
+    d.onclose=()=>{d.remove();done(d.returnValue==='yes')};
+    document.body.append(d);d.showModal();no.focus();
+  });
+}
 function toast(text){
   const t=el('div','toast',text);toasts.append(t);setTimeout(()=>t.remove(),3500);
 }
@@ -163,7 +175,7 @@ async function password(username,pass,create,birth){
   }catch(e){signingUp=false;authFail(e)}
 }
 async function logout(){
-  if(!confirm('هل تريد تسجيل الخروج؟'))return;
+  if(!await ask('تسجيل الخروج','هل تريد تسجيل الخروج؟','خروج'))return;
   try{
     await F.D.update(R('users/'+me),{online:false});
     if(S)leave();
@@ -227,6 +239,9 @@ const account_row=el('div','top');account_row.hidden=true;
 function showLogout(){
   const user=F.auth.currentUser,label=user.email&&user.email.endsWith('@users.lovely-playdex.app')?user.email.split('@')[0]:user.email||'';
   const more=[];
+  // الحظر القديم المحفوظ على الجهاز يتسجل في السيرفر كمان
+  for(const id of hidden)F.D.set(R('blocks/'+user.uid+'/'+id),true).catch(()=>{});
+  if('Notification' in window&&Notification.permission==='default')more.push(button('تفعيل الإشعارات','ghost',async()=>{await Notification.requestPermission();showLogout()}));
   if((user.email||'').endsWith('@users.lovely-playdex.app')&&!user.providerData.some(p=>p.providerId==='google.com'))more.push(button('ربط Google للاسترجاع','ghost',linkGoogle));
   if(hidden.length)more.push(button('إلغاء حظر الكل','ghost',unblockAll));
   const privacy=el('a','ghost','الخصوصية');privacy.href='privacy.html';
@@ -256,20 +271,45 @@ async function accept(uid){
     toast('تمت إضافة الصديق');
   }catch(e){fail(e)}
 }
-function removeFriend(uid){
-  if(confirm('هل تريد حذف '+userName(uid)+' من أصدقائك؟'))
+async function removeFriend(uid){
+  if(await ask('حذف صديق','هل تريد حذف '+userName(uid)+' من أصدقائك؟','حذف'))
     F.D.update(R(''),{['friends/'+me+'/'+uid]:null,['friends/'+uid+'/'+me]:null}).catch(fail);
 }
-function join(code){
+async function join(code){
   if(!/^[1-9]\d{5}$/.test(code))return;
   if(S&&S.code===code)return toast('أنت داخل هذه الغرفة بالفعل.');
-  if(S&&!confirm('ستغادر غرفتك الحالية. هل تريد المتابعة؟'))return;
+  if(S&&!await ask('مغادرة الغرفة','ستغادر غرفتك الحالية. هل تريد المتابعة؟','متابعة'))return;
   if(S||L)leave();
   close();$('code').value=code;$('joinForm').requestSubmit();
 }
+const notified=new Set();
+function notify(from,n){
+  const texts={msg:'بعتلك رسالة',friend:'عايز يضيفك',invite:'بيدعوك لغرفته'};
+  for(const type in texts){
+    if(!n[type])continue;
+    const key=from+type+n[type].t;
+    if(notified.has(key))continue;
+    notified.add(key);
+    if(document.hidden&&window.Notification&&Notification.permission==='granted')
+      navigator.serviceWorker?.ready.then(r=>r.showNotification('Lovely PlayDex',{body:n[type].name+' '+texts[type],icon:'icon-192.png',tag:from+type,dir:'rtl'})).catch(()=>{});
+  }
+}
+// صورة رمزية: أول حرف بلون ثابت لكل لاعب
+function avatar(uid,n){
+  const a=el('span','av',[...String(n)][0]||'؟');
+  a.style.background='hsl('+[...String(uid)].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)+' 70% 72%)';
+  return a;
+}
+// زرار التثبيت بيظهر لما المتصفح يسمح
+addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  const b=button('ثبّت التطبيق','ghost',()=>{e.prompt();b.remove()});
+  $('home').append(b);
+});
 function handleNotes(){
   for(const from in notes){
     const n=notes[from];
+    notify(from,n);
     if(n.accept){toast(n.accept.name+' قبل طلب الصداقة');drop(from,'accept')}
     for(const type of ['invite','join'])if(n[type]&&Date.now()-n[type].t>EXPIRE)drop(from,type);
     if(n.msg&&dmWith===from&&!sheet.hidden)drop(from,'msg');
@@ -293,14 +333,15 @@ function drawCards(){
 
 /* ---------- الحظر والإبلاغ والحساب ---------- */
 const saveHidden=()=>{try{localStorage.setItem('lpdHidden',JSON.stringify(hidden))}catch{}};
-function block(uid,n){
-  if(!started||uid===me||!confirm('حظر '+n+'؟ مش هتشوف رسايله ولا طلباته.'))return;
+async function block(uid,n){
+  if(!started||uid===me||!await ask('حظر '+n+'؟','مش هتشوف رسايله ولا طلباته.','حظر'))return;
   if(!hidden.includes(uid))hidden.push(uid);saveHidden();delete notes[uid];
+  F.D.set(R('blocks/'+me+'/'+uid),true).catch(fail);
   if(friends.includes(uid))F.D.update(R(),{['friends/'+me+'/'+uid]:null,['friends/'+uid+'/'+me]:null}).catch(fail);
   if(dmWith===uid)show('friends');
   showLogout();subscribe();draw();toast('تم الحظر');
 }
-function unblockAll(){hidden.length=0;saveHidden();showLogout();subscribe();toast('تم إلغاء الحظر، والقائمة هتتحدث بعد إعادة فتح الموقع')}
+function unblockAll(){F.D.remove(R('blocks/'+me)).catch(fail);hidden.length=0;saveHidden();showLogout();subscribe();toast('تم إلغاء الحظر، والقائمة هتتحدث بعد إعادة فتح الموقع')}
 function report(uid,n,text=''){
   if(!started||uid===me)return;
   const send=reason=>F.D.set(F.D.push(R('reports/'+me)),{u:uid,n:String(n).slice(0,40),reason,x:String(text).slice(0,300),t:F.D.serverTimestamp()})
@@ -315,7 +356,7 @@ async function deleteAccount(){
   if(!started)return toast('جارٍ الاتصال، حاول بعد لحظات.');
   const user=F.auth.currentUser;
   if(Date.now()-Date.parse(user.metadata.lastSignInTime)>240000)return toast('للأمان: سجّل خروج وادخل تاني، وبعدين احذف الحساب خلال 4 دقايق.');
-  if(!confirm('حذف الحساب نهائيًا؟ مش هتقدر ترجعه.'))return;
+  if(!await ask('حذف الحساب نهائيًا؟','مش هتقدر ترجعه.','حذف الحساب'))return;
   const D=F.D,gone=path=>D.remove(R(path));
   try{
     await D.onDisconnect(R('users/'+me+'/online')).cancel();
@@ -323,6 +364,7 @@ async function deleteAccount(){
     for(const from in notes)for(const type in notes[from])await gone('notes/'+me+'/'+from+'/'+type);
     if(myCode)await gone('fcodes/'+myCode);
     await gone('private/'+me+'/birth');
+    await gone('blocks/'+me);
     await gone('users/'+me);
     await F.U.deleteUser(user);
     try{localStorage.removeItem('lpdAuthed')}catch{}
@@ -375,8 +417,8 @@ function swipe(row,m){
   // بعد السحب منفتحش القائمة
   row.addEventListener('click',e=>{if(moved){e.stopPropagation();moved=false}},true);
 }
-function removeMessage(path,id){
-  if(confirm('حذف الرسالة عند الجميع؟'))F.D.remove(R(path+'/'+id)).catch(fail);
+async function removeMessage(path,id){
+  if(await ask('حذف الرسالة؟','هتتحذف عند الجميع.','حذف'))F.D.remove(R(path+'/'+id)).catch(fail);
 }
 function renderMessages(items){
   const path=chatPath();
@@ -389,6 +431,7 @@ function renderMessages(items){
         ['حظر',()=>block(m.u,m.n)],
         ['إبلاغ',()=>report(m.u,m.n,m.x)]
       ]));
+      who.prepend(avatar(m.u,m.n));
       row.append(who);
     }
     if(m.r){const q=el('div','quote');q.append(el('b','',String(m.r.n)),el('span','',String(m.r.x)));row.append(q)}
@@ -415,7 +458,7 @@ async function post(path,to,data){
   lastSent=Date.now();
   const message={u:me,n:name(),...data,t:F.D.serverTimestamp()},id=F.D.push(R(path)).key;
   const changes={[path+'/'+id]:message};
-  if(path==='chat/global')changes['chatLast/'+me]=F.D.serverTimestamp();
+  changes['chatLast/'+me]=F.D.serverTimestamp();
   await F.D.update(R(''),changes);
   if(to)await note(to,'msg');
 }
@@ -501,7 +544,7 @@ function drawFriends(){
   });
   requests.replaceChildren(...(asks.length?[el('h3','','طلبات الصداقة'),...asks]:[]));
   const rows=friends.slice().sort((a,b)=>!!users[b]?.online-!!users[a]?.online).map(uid=>{
-    const row=el('div','friend'+(users[uid]?.online?' on':'')),label=el('b','',userName(uid));
+    const row=el('div','friend'+(users[uid]?.online?' on':'')),label=el('b','',userName(uid));label.prepend(avatar(uid,userName(uid)));
     if(notes[uid]?.msg)label.append(el('i','','جديد'));
     row.append(label,button('دردشة','yes',()=>show('friends',uid)),
       S?button('دعوة','ghost',()=>note(uid,'invite',{code:S.code}).then(()=>toast('تم إرسال الدعوة')).catch(fail))
