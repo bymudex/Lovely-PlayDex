@@ -300,10 +300,30 @@ function avatar(uid,n){
   a.style.background='hsl('+[...String(uid)].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)+' 70% 72%)';
   return a;
 }
-// زرار التثبيت بيظهر لما المتصفح يسمح
+// زرار التثبيت بيظهر لما المتصفح يسمح، وبيفتح نافذتنا قبل نافذة المتصفح
+const installCss=el('style',null,`
+.inst{position:fixed;inset:0;z-index:999;display:flex;align-items:flex-end;justify-content:center;background:#0b0518b3}
+.inst>div{width:min(100%,440px);box-sizing:border-box;background:var(--card);border:2px solid var(--line);border-bottom:0;border-radius:32px 32px 0 0;padding:0 22px calc(20px + env(safe-area-inset-bottom));text-align:center;animation:instUp .25s ease-out}
+.inst img{width:96px;height:96px;border-radius:26px;margin-top:-48px;border:4px solid var(--card);box-shadow:0 6px 0 var(--coral-d)}
+.inst h2{margin:12px 0 4px}
+.inst p{color:var(--mute);margin:0 0 18px}
+.inst .btn{display:block;width:100%}
+.inst .ghost{margin-top:12px}
+@keyframes instUp{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){.inst>div{animation:none}}`);
+document.head.append(installCss);
 addEventListener('beforeinstallprompt',e=>{
   e.preventDefault();
-  const b=button('ثبّت التطبيق','ghost',()=>{e.prompt();b.remove()});
+  const open=()=>{
+    const back=el('div','inst'),box=el('div'),img=el('img');
+    img.src='icon-192.png';img.alt='';
+    box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','تثبيت Lovely PlayDex');
+    const go=button('ثبّت اللعبة','btn',()=>{e.prompt();back.remove();b.remove()});
+    box.append(img,el('h2',null,'Lovely PlayDex'),el('p',null,'ضيفها على شاشتك وافتح ألعابك بلمسة واحدة'),go,button('مش دلوقتي','ghost',()=>back.remove()));
+    back.append(box);back.onclick=ev=>{if(ev.target===back)back.remove()};
+    document.body.append(back);go.focus();
+  };
+  const b=button('ثبّت التطبيق','ghost',open);
   $('home').append(b);
 });
 function handleNotes(){
