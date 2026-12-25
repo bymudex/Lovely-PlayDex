@@ -30,7 +30,13 @@ head.append(tabs,button('إغلاق','ghost',close));
 
 const chatView=el('div','chat'),chatTitle=el('div','title'),list=el('div','msgs'),form=el('form'),input=el('input'),send=el('button','send','إرسال');
 input.maxLength=200;input.placeholder='اكتب رسالتك';input.autocomplete='off';input.setAttribute('aria-label','رسالتك');
-form.append(input,send);chatView.append(chatTitle,list,form);
+// شريط الرد والتسجيل
+const replyBar=el('div','replybar'),replyText=el('span'),recTime=el('span','rectime');
+const mic=button('🎤','mic',()=>record()),recCancel=button('إلغاء','ghost',()=>stopRecord(false));
+mic.setAttribute('aria-label','تسجيل صوتي');
+replyBar.append(replyText,button('✕','ghost',()=>setReply(null)));
+replyBar.hidden=recTime.hidden=recCancel.hidden=true;
+form.append(input,recTime,recCancel,mic,send);chatView.append(chatTitle,list,replyBar,form);
 
 const friendView=el('div','friends'),mine=el('div','mycode'),codeText=el('b','','…');
 const copy=button('نسخ','ghost',async()=>{try{await navigator.clipboard.writeText(myCode);toast('تم نسخ المعرّف')}catch{toast(myCode)}});
@@ -316,9 +322,56 @@ async function deleteAccount(){
 
 /* ---------- الدردشة ---------- */
 const lastMessages=(path,fn)=>F.D.onValue(F.D.query(R(path),F.D.limitToLast(50)),s=>fn(Object.entries(s.val()||{})),fail);
+let reply=null;
+function setReply(m){
+  reply=m?{n:String(m.n).slice(0,14),x:String(m.x).slice(0,80)}:null;
+  replyBar.hidden=!reply;
+  if(reply){replyText.textContent='رد على '+reply.n+': '+reply.x;input.focus()}
+}
+// مشغّل واحد برة الرسائل، عشان الصوت ميقطعش لما القائمة تتحدث
+const player=new Audio();let playing=null;
+function voiceButton(id,m){
+  const b=button('','voice',e=>{
+    e.stopPropagation();
+    if(playing===id&&!player.paused)return player.pause();
+    if(playing!==id){playing=id;player.src=m.a}
+    player.play().catch(()=>toast('تعذّر تشغيل الرسالة الصوتية على هذا الجهاز.'));
+  });
+  b.dataset.id=id;b.dataset.sec=Number(m.d)||0;paintVoice(b);return b;
+}
+const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const paintVoice=b=>b.textContent=(b.dataset.id===playing&&!player.paused?'⏸':'▶')+' رسالة صوتية · '+clock(+b.dataset.sec);
+for(const type of ['play','pause','ended'])player.addEventListener(type,()=>list.querySelectorAll('.voice').forEach(paintVoice));
+// سحب الرسالة لليمين للرد
+function swipe(row,m){
+  let x=null,y=0,dx=0,moved=false;
+  const end=ok=>{
+    if(x===null)return;
+    x=null;row.style.transform='';
+    if(ok&&dx>55)setReply(m);
+    dx=0;
+  };
+  row.addEventListener('pointerdown',e=>{x=e.clientX;y=e.clientY;dx=0;moved=false});
+  row.addEventListener('pointermove',e=>{
+    if(x===null)return;
+    const mx=e.clientX-x;
+    if(Math.abs(mx)>10&&Math.abs(mx)>Math.abs(e.clientY-y)){
+      if(!moved)row.setPointerCapture(e.pointerId);
+      moved=true;dx=Math.max(0,Math.min(mx,80));row.style.transform='translateX('+dx+'px)';
+    }
+  });
+  row.addEventListener('pointerup',()=>end(true));
+  row.addEventListener('pointercancel',()=>end(false));
+  // بعد السحب منفتحش القائمة
+  row.addEventListener('click',e=>{if(moved){e.stopPropagation();moved=false}},true);
+}
+function removeMessage(path,id){
+  if(confirm('حذف الرسالة عند الجميع؟'))F.D.remove(R(path+'/'+id)).catch(fail);
+}
 function renderMessages(items){
+  const path=chatPath();
   const nearEnd=list.scrollHeight-list.scrollTop-list.clientHeight<80;
-  const rows=items.map(([,m])=>m).filter(m=>!hidden.includes(m.u)).map(m=>{
+  const rows=items.filter(([,m])=>!hidden.includes(m.u)).map(([id,m])=>{
     const row=el('div','msg-row'+(m.u===me?' me':''));
     if(m.u!==me&&!dmWith){
       const who=button(m.n,'who-name',()=>actions(m.n,[
@@ -328,7 +381,11 @@ function renderMessages(items){
       ]));
       row.append(who);
     }
-    row.append(el('span','',m.x),el('time','',new Date(m.t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})));
+    if(m.r){const q=el('div','quote');q.append(el('b','',String(m.r.n)),el('span','',String(m.r.x)));row.append(q)}
+    const isVoice=typeof m.a==='string'&&m.a.startsWith('data:audio/');
+    row.append(isVoice?voiceButton(id,m):el('span','',m.x),el('time','',new Date(m.t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})));
+    swipe(row,m);
+    if(m.u===me)row.onclick=()=>actions('رسالتك',[['رد',()=>setReply(m)],['حذف الرسالة',()=>removeMessage(path,id)]]);
     return row;
   });
   list.replaceChildren(...(rows.length?rows:[el('p','empty','لا توجد رسائل بعد')]));
@@ -336,26 +393,76 @@ function renderMessages(items){
 }
 const chatPath=()=>dmWith?'dm/'+pair(dmWith):tab==='room'&&S?'rooms/'+S.code+'/chat':'chat/global';
 function subscribe(){
+  setReply(null);stopRecord(false);
   if(chatOff){chatOff();chatOff=null}
   if(!started||sheet.hidden||(tab==='friends'&&!dmWith))return;
   list.replaceChildren(el('p','empty','جارٍ التحميل…'));list.scrollTop=0;
   chatOff=lastMessages(chatPath(),renderMessages);
 }
 let lastSent=0;
-form.onsubmit=async e=>{
-  e.preventDefault();
-  const x=input.value.trim().slice(0,200);
-  if(!x||!started)return;
-  if(Date.now()-lastSent<2000)return toast('انتظر ثانيتين بين الرسائل.');
-  lastSent=Date.now();input.value='';
-  const path=chatPath(),message={u:me,n:name(),x,t:F.D.serverTimestamp()},id=F.D.push(R(path)).key;
+const tooSoon=()=>Date.now()-lastSent<2000&&(toast('انتظر ثانيتين بين الرسائل.'),true);
+async function post(path,to,data){
+  lastSent=Date.now();
+  const message={u:me,n:name(),...data,t:F.D.serverTimestamp()},id=F.D.push(R(path)).key;
   const changes={[path+'/'+id]:message};
   if(path==='chat/global')changes['chatLast/'+me]=F.D.serverTimestamp();
-  try{
-    await F.D.update(R(''),changes);
-    if(dmWith)await note(dmWith,'msg');
-  }catch(err){input.value=x;fail(err)}
+  await F.D.update(R(''),changes);
+  if(to)await note(to,'msg');
+}
+form.onsubmit=async e=>{
+  e.preventDefault();
+  if(recorder)return stopRecord(true);
+  const x=input.value.trim().slice(0,200);
+  if(!x||!started||tooSoon())return;
+  const r=reply;input.value='';setReply(null);
+  try{await post(chatPath(),dmWith,r?{x,r}:{x})}
+  catch(err){input.value=x;fail(err)}
 };
+
+/* ---------- التسجيل الصوتي ---------- */
+const MAX_SECONDS=30;   // الصوت بيتخزن جوه قاعدة البيانات، فلازم يفضل صغير
+let recorder=null,opening=false,micRun=0;
+function recordingUI(on){
+  input.hidden=mic.hidden=on;recTime.hidden=recCancel.hidden=!on;
+}
+async function record(){
+  if(!started||recorder||opening||tooSoon())return;
+  if(!navigator.mediaDevices||!window.MediaRecorder)return toast('المتصفح ده مش بيدعم التسجيل.');
+  opening=true;const run=micRun;
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch{opening=false;return toast('اسمح للموقع باستخدام الميكروفون.')}
+  opening=false;
+  const off=()=>stream.getTracks().forEach(t=>t.stop());
+  if(run!==micRun)return off();        // الشات اتقفل وهو مستني الإذن
+  const path=chatPath(),to=dmWith,chunks=[],start=Date.now();
+  const rec=new MediaRecorder(stream,{audioBitsPerSecond:16000});
+  const tick=()=>{
+    const s=Math.floor((Date.now()-start)/1000);
+    recTime.textContent='● جارٍ التسجيل '+clock(Math.min(s,MAX_SECONDS));
+    if(s>=MAX_SECONDS)stopRecord(true);
+  };
+  const timer=setInterval(tick,250);
+  rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=()=>{
+    clearInterval(timer);off();
+    if(!rec.sendIt)return;
+    const d=Math.max(1,Math.min(MAX_SECONDS,Math.round((Date.now()-start)/1000))),r=reply;
+    setReply(null);
+    const file=new FileReader();
+    file.onload=()=>{
+      if(file.result.length>200000)return toast('التسجيل كبير، جرّب تسجيل أقصر.');
+      post(path,to,{x:'رسالة صوتية',a:file.result,d,...(r?{r}:{})}).catch(fail);
+    };
+    file.readAsDataURL(new Blob(chunks,{type:rec.mimeType.split(';')[0]||'audio/webm'}));
+  };
+  recorder=rec;rec.start();recordingUI(true);tick();
+}
+function stopRecord(sendIt){
+  if(!sendIt)micRun++;
+  if(!recorder)return;
+  const rec=recorder;recorder=null;rec.sendIt=sendIt;rec.stop();recordingUI(false);
+}
 addForm.onsubmit=async e=>{
   e.preventDefault();
   const code=addInput.value.replace(/[٠-٩۰-۹]/g,d=>d.charCodeAt(0)&15).trim();
