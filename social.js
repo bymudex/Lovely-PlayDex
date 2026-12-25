@@ -402,6 +402,32 @@ function setReply(m){
 }
 // مشغّل واحد برة الرسائل، عشان الصوت ميقطعش لما القائمة تتحدث
 const player=new Audio();let playing=null;
+// شرايط الصوت: طول كل شريط على حسب قوة الصوت في الجزء ده
+const BARS=32,peaks=new Map();let decoder;
+async function loadPeaks(src){
+  const data=Uint8Array.from(atob(src.slice(src.indexOf(',')+1)),c=>c.charCodeAt(0));
+  decoder??=new OfflineAudioContext(1,1,44100);
+  const ch=(await decoder.decodeAudioData(data.buffer)).getChannelData(0),size=Math.floor(ch.length/BARS)||1;
+  const v=Array.from({length:BARS},(_,n)=>{
+    let sum=0;for(let i=n*size;i<(n+1)*size;i++)sum+=(ch[i]||0)**2;
+    return Math.sqrt(sum/size);
+  });
+  const max=Math.max(...v,.01);
+  return v.map(x=>x/max);
+}
+function drawWave(id,src,wave){
+  if(!peaks.has(id))peaks.set(id,loadPeaks(src).catch(()=>null));
+  peaks.get(id).then(v=>v?.forEach((x,n)=>wave.children[n].style.height=Math.round(4+x*22)+'px'));
+}
+const voiceCss=el('style',null,`
+.msg-row .voice{display:flex;align-items:center;gap:10px}
+.pp{width:16px;height:18px;flex:none;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.voice.on .pp{clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%,65% 0)}
+.wave{display:flex;align-items:center;gap:2px;height:28px}
+.wave i{width:3px;height:4px;border-radius:2px;background:var(--mute);opacity:.6}
+.wave i.done{background:var(--sun);opacity:1}
+.dur{font-size:.8rem;font-variant-numeric:tabular-nums}`);
+document.head.append(voiceCss);
 function voiceButton(id,m){
   const b=button('','voice',e=>{
     e.stopPropagation();
@@ -409,11 +435,22 @@ function voiceButton(id,m){
     if(playing!==id){playing=id;player.src=m.a}
     player.play().catch(()=>toast('تعذّر تشغيل الرسالة الصوتية على هذا الجهاز.'));
   });
-  b.dataset.id=id;b.dataset.sec=Number(m.d)||0;paintVoice(b);return b;
+  b.dataset.id=id;b.dataset.sec=Number(m.d)||0;b.dir='ltr';
+  const wave=el('span','wave');
+  for(let n=0;n<BARS;n++)wave.append(el('i'));
+  b.append(el('span','pp'),wave,el('span','dur',clock(m.d||0)));
+  drawWave(id,m.a,wave);paintVoice(b);
+  return b;
 }
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-const paintVoice=b=>b.textContent=(b.dataset.id===playing&&!player.paused?'⏸':'▶')+' رسالة صوتية · '+clock(+b.dataset.sec);
-for(const type of ['play','pause','ended'])player.addEventListener(type,()=>list.querySelectorAll('.voice').forEach(paintVoice));
+const paintVoice=b=>{
+  const mine=b.dataset.id===playing,on=mine&&!player.paused;
+  const done=mine&&!player.ended?player.currentTime/(+b.dataset.sec||1):0;
+  b.classList.toggle('on',on);
+  b.setAttribute('aria-label',(on?'إيقاف':'تشغيل')+' رسالة صوتية '+clock(+b.dataset.sec));
+  b.querySelectorAll('.wave i').forEach((x,n)=>x.classList.toggle('done',n/BARS<done));
+};
+for(const type of ['play','pause','ended','timeupdate'])player.addEventListener(type,()=>list.querySelectorAll('.voice').forEach(paintVoice));
 // سحب الرسالة لليمين للرد
 function swipe(row,m){
   let x=null,y=0,dx=0,moved=false;
