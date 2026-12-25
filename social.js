@@ -104,7 +104,7 @@ const AUTH_ERRORS={
 };
 const authFail=e=>{
   console.warn(e.code||e.message);
-  if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast(AUTH_ERRORS[e.code]||'تعذّر تسجيل الدخول. حاول مرة أخرى.');
+  if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast(AUTH_ERRORS[e.code]||'تعذّر تسجيل الدخول: '+(e.code||e.message));
 };
 // بعد تغيير الحساب نعيد تحميل الصفحة ليبدأ كل شيء بالحساب الجديد
 function finish(displayName){
