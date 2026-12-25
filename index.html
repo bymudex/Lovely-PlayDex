@@ -519,7 +519,7 @@ const save=()=>{if(S)store.set('lpd',JSON.stringify({role:S.role,code:S.code,id:
 const clean=n=>String(n||'').trim().slice(0,14);
 const myName=fallback=>{const n=clean($('name').value);try{localStorage.setItem('lpdName',n)}catch{}return n||fallback};
 
-function open(session){
+function openRoom(session){
   S={seen:{},joined:session.role==='host',hostAt:0,since:Date.now(),online:false,...session};
   const me=S;
   S.link=connect(S.code,S.role,m=>{if(S===me)receive(m)},up=>{
@@ -741,7 +741,7 @@ $('create').onclick=()=>online(async()=>{
   await F.D.remove(roomRef(code,'inbox')).catch(warn);
   await F.D.remove(roomRef(code,'chat')).catch(warn);
   await F.D.set(roomRef(code,'t'),F.D.serverTimestamp());
-  open({role:'host',code,id,name,room:{players:[{id,name,on:true}],game:null,data:null,dataFor:null}});
+  openRoom({role:'host',code,id,name,room:{players:[{id,name,on:true}],game:null,data:null,dataFor:null}});
 });
 $('joinForm').onsubmit=e=>{
   e.preventDefault();
@@ -749,7 +749,7 @@ $('joinForm').onsubmit=e=>{
   if(!/^[1-9]\d{5}$/.test(code)){$('msg').textContent='الرمز يتكون من 6 أرقام';return}
   online(async()=>{
     if((await F.D.get(roomRef(code,'host'))).val()===F.uid){$('msg').textContent='لا يمكنك الانضمام إلى غرفتك من الجهاز نفسه';return}
-    open({role:'guest',code,id:F.uid,name:myName('ضيف'),room:null});
+    openRoom({role:'guest',code,id:F.uid,name:myName('ضيف'),room:null});
   });
 };
 // الأرقام العربي بتتحول إنجليزي تلقائي
@@ -779,7 +779,7 @@ try{$('name').value=localStorage.getItem('lpdName')||''}catch{}
 if(/^#[1-9]\d{5}$/.test(location.hash))$('code').value=location.hash.slice(1);
 // لو الموبايل عمل reload للصفحة، نرجع لنفس الغرفة
 let old=null;try{old=JSON.parse(store.get('lpd'))}catch{}
-if(old&&/^\d{6}$/.test(old.code))online(()=>{if(old.id===F.uid)open(old)});
+if(old&&/^\d{6}$/.test(old.code))online(()=>{if(old.id===F.uid)openRoom(old)});
 </script>
 <script src="social.js"></script>
 </body>
