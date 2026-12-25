@@ -498,13 +498,35 @@ let recorder=null,opening=false,micRun=0;
 function recordingUI(on){
   input.hidden=mic.hidden=on;recTime.hidden=recCancel.hidden=!on;
 }
-async function record(){
+// نافذة السماح: لو الإذن مرفوض المتصفح مش بيسأل تاني، فبنعرض الخطوات
+function micSheet(denied){
+  document.querySelector('.micask')?.remove();
+  const back=el('div','inst micask'),box=el('div');
+  box.style.paddingTop='20px';
+  box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','إذن الميكروفون');
+  const text=el('p',null,denied
+    ?'الميكروفون مقفول للموقع. افتح Chrome، دوس ⋮ ثم Settings ثم Site settings ثم Microphone، واختار bymudex.github.io ودوس Allow. ولو لسه مش شغال، فعّل الميكروفون لتطبيق Chrome من إعدادات الموبايل.'
+    :'عشان تبعت رسالة صوتية محتاجين إذن الميكروفون. دوس "سماح" وبعدين Allow.');
+  const go=button(denied?'جرّب تاني':'سماح','btn',()=>{back.remove();record(true)});
+  box.append(el('h2',null,'اسمح بالميكروفون'),text,go,button('مش دلوقتي','ghost',()=>back.remove()));
+  back.append(box);document.body.append(back);go.focus();
+}
+async function record(asked){
   if(!started||recorder||opening||tooSoon())return;
   if(!navigator.mediaDevices||!window.MediaRecorder)return toast('المتصفح ده مش بيدعم التسجيل.');
   opening=true;const run=micRun;
+  if(asked!==true){
+    const p=await navigator.permissions?.query({name:'microphone'}).catch(()=>null);
+    if(run!==micRun){opening=false;return}
+    if(p&&p.state!=='granted'){opening=false;return micSheet(p.state==='denied')}
+  }
   let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
-  catch{opening=false;return toast('اسمح للموقع باستخدام الميكروفون.')}
+  catch(err){
+    opening=false;
+    if(err.name==='NotAllowedError')return micSheet(true);
+    return toast('مش قادر أشغّل الميكروفون، اتأكد إن مفيش تطبيق تاني بيستخدمه.');
+  }
   opening=false;
   const off=()=>stream.getTracks().forEach(t=>t.stop());
   if(run!==micRun)return off();        // الشات اتقفل وهو مستني الإذن
