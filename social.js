@@ -10,9 +10,10 @@ let friends=[],users={},notes={},userOff={};
 let tab='global',dmWith=null,chatOff=null,roomOff=null,roomCode=null,roomSeen=null,roomUnread=0;
 let hidden=[];try{hidden=JSON.parse(localStorage.getItem('lpdHidden'))||[]}catch{}
 
-const R=path=>F.D.ref(F.db,path);
+// المسار الفاضي بيرمي خطأ في Firebase، فالجذر يتطلب من غير مسار
+const R=path=>path?F.D.ref(F.db,path):F.D.ref(F.db);
 const name=()=>clean($('name').value)||'لاعب';
-const fail=e=>{console.warn(e.message);toast(/permission/i.test(e.message)?'تعذّر تنفيذ الطلب. تأكد من نشر قواعد الأمان الجديدة.':'تعذّر الاتصال. حاول مرة أخرى.')};
+const fail=e=>{console.warn(e.message);toast(/permission/i.test(e.message)?'تعذّر تنفيذ الطلب. تأكد من نشر قواعد الأمان الجديدة.':'تعذّر الاتصال: '+String(e.code||e.message).slice(0,120))};
 const pair=uid=>[me,uid].sort().join('_');
 const userName=uid=>(users[uid]&&users[uid].name)||'لاعب';
 
@@ -69,7 +70,7 @@ async function start(){
       D.onDisconnect(R('users/'+me+'/online')).set(false).then(()=>D.update(R('users/'+me),{online:true,name:name()})).catch(fail);
     });
     D.onValue(R('friends/'+me),s=>{friends=Object.keys(s.val()||{});watchUsers();draw()},fail);
-    D.onValue(R('notes/'+me),s=>{notes=s.val()||{};handleNotes();draw()},fail);
+    D.onValue(R('notes/'+me),s=>{notes=Object.fromEntries(Object.entries(s.val()||{}).filter(([k])=>!hidden.includes(k)));handleNotes();draw()},fail);
     myCode=(await D.get(R('users/'+me+'/fc'))).val()||await newCode();
     codeText.textContent=myCode;
     started=true;draw();
@@ -190,6 +191,7 @@ function gateScreen(mode){
     f.append(u,...(create?[birthWrap]:[]),p,el('button','send',create?'إنشاء الحساب':'تسجيل الدخول'),
       button(create?'لدي حساب بالفعل':'إنشاء حساب جديد','new',()=>gateScreen(create?'login':'signup')));
     f.onsubmit=e=>{e.preventDefault();ready(()=>password(u.value,p.value,create,birth.value))()};
+    if(!create)f.append(button('نسيت كلمة المرور؟','new',()=>toast('لو ربطت حسابك بـ Google من قبل، ادخل بزرار Google. غير كده مفيش طريقة لاسترجاعها.')));
     box.append(el('p','',create?'أنشئ حسابك':'سجّل الدخول للمتابعة'),f,button('المتابعة باستخدام Google','google',ready(google)));
   }
   gate.replaceChildren(box);
@@ -208,7 +210,12 @@ document.body.append(gate);
 const account_row=el('div','top');account_row.hidden=true;
 function showLogout(){
   const user=F.auth.currentUser,label=user.email&&user.email.endsWith('@users.lovely-playdex.app')?user.email.split('@')[0]:user.email||'';
-  account_row.replaceChildren(el('span','pill ok',label),button('تسجيل الخروج','ghost',logout));
+  const more=[];
+  if((user.email||'').endsWith('@users.lovely-playdex.app')&&!user.providerData.some(p=>p.providerId==='google.com'))more.push(button('ربط Google للاسترجاع','ghost',linkGoogle));
+  if(hidden.length)more.push(button('إلغاء حظر الكل','ghost',unblockAll));
+  const privacy=el('a','ghost','الخصوصية');privacy.href='privacy.html';
+  account_row.replaceChildren(el('span','pill ok',label),button('تسجيل الخروج','ghost',logout),...more,privacy,button('حذف الحساب','ghost del',deleteAccount));
+  account_row.style.flexWrap='wrap';
   account_row.hidden=false;
 }
 $('home').prepend(account_row);
@@ -268,6 +275,45 @@ function drawCards(){
   cards.replaceChildren(...out);
 }
 
+/* ---------- الحظر والإبلاغ والحساب ---------- */
+const saveHidden=()=>{try{localStorage.setItem('lpdHidden',JSON.stringify(hidden))}catch{}};
+function block(uid,n){
+  if(!started||uid===me||!confirm('حظر '+n+'؟ مش هتشوف رسايله ولا طلباته.'))return;
+  if(!hidden.includes(uid))hidden.push(uid);saveHidden();delete notes[uid];
+  if(friends.includes(uid))F.D.update(R(),{['friends/'+me+'/'+uid]:null,['friends/'+uid+'/'+me]:null}).catch(fail);
+  if(dmWith===uid)show('friends');
+  showLogout();subscribe();draw();toast('تم الحظر');
+}
+function unblockAll(){hidden.length=0;saveHidden();showLogout();subscribe();toast('تم إلغاء الحظر، والقائمة هتتحدث بعد إعادة فتح الموقع')}
+function report(uid,n,text=''){
+  if(!started||uid===me)return;
+  const send=reason=>F.D.set(F.D.push(R('reports/'+me)),{u:uid,n:String(n).slice(0,40),reason,x:String(text).slice(0,300),t:F.D.serverTimestamp()})
+    .then(()=>toast('وصل البلاغ')).catch(fail);
+  setTimeout(()=>actions('سبب الإبلاغ',['إساءة أو شتيمة','مضايقة','محتوى غير لائق'].map(r=>[r,()=>send(r)])));
+}
+async function linkGoogle(){
+  try{await F.U.linkWithPopup(F.auth.currentUser,new F.U.GoogleAuthProvider());toast('تم الربط. لو نسيت كلمة المرور ادخل بـ Google');showLogout()}
+  catch(e){e.code==='auth/credential-already-in-use'?toast('حساب Google ده مستخدم لحساب تاني'):fail(e)}
+}
+async function deleteAccount(){
+  if(!started)return toast('جارٍ الاتصال، حاول بعد لحظات.');
+  const user=F.auth.currentUser;
+  if(Date.now()-Date.parse(user.metadata.lastSignInTime)>240000)return toast('للأمان: سجّل خروج وادخل تاني، وبعدين احذف الحساب خلال 4 دقايق.');
+  if(!confirm('حذف الحساب نهائيًا؟ مش هتقدر ترجعه.'))return;
+  const D=F.D,gone=path=>D.remove(R(path));
+  try{
+    await D.onDisconnect(R('users/'+me+'/online')).cancel();
+    for(const id of friends)await D.update(R(),{['friends/'+me+'/'+id]:null,['friends/'+id+'/'+me]:null});
+    for(const from in notes)for(const type in notes[from])await gone('notes/'+me+'/'+from+'/'+type);
+    if(myCode)await gone('fcodes/'+myCode);
+    await gone('private/'+me+'/birth');
+    await gone('users/'+me);
+    await F.U.deleteUser(user);
+    try{localStorage.removeItem('lpdAuthed')}catch{}
+    location.reload();
+  }catch(e){fail(e)}
+}
+
 /* ---------- الدردشة ---------- */
 const lastMessages=(path,fn)=>F.D.onValue(F.D.query(R(path),F.D.limitToLast(50)),s=>fn(Object.entries(s.val()||{})),fail);
 function renderMessages(items){
@@ -277,7 +323,8 @@ function renderMessages(items){
     if(m.u!==me&&!dmWith){
       const who=button(m.n,'who-name',()=>actions(m.n,[
         ['إضافة صديق',()=>request(m.u)],
-        ['إخفاء رسائله',()=>{hidden.push(m.u);try{localStorage.setItem('lpdHidden',JSON.stringify(hidden))}catch{}subscribe()}]
+        ['حظر',()=>block(m.u,m.n)],
+        ['إبلاغ',()=>report(m.u,m.n,m.x)]
       ]));
       row.append(who);
     }
@@ -342,7 +389,8 @@ function drawFriends(){
     row.append(label,button('دردشة','yes',()=>show('friends',uid)),
       S?button('دعوة','ghost',()=>note(uid,'invite',{code:S.code}).then(()=>toast('تم إرسال الدعوة')).catch(fail))
        :button('طلب انضمام','ghost',()=>note(uid,'join').then(()=>toast('تم إرسال طلب الانضمام')).catch(fail)),
-      button('حذف','ghost del',()=>removeFriend(uid)));
+      button('حذف','ghost del',()=>removeFriend(uid)),
+      button('المزيد','ghost',()=>actions(userName(uid),[['حظر',()=>block(uid,userName(uid))],['إبلاغ',()=>report(uid,userName(uid))]])));
     return row;
   });
   friendList.replaceChildren(el('h3','','أصدقائي'),...(rows.length?rows:[el('p','empty','لم تضف أصدقاء بعد. شارك معرّفك معهم.')]));
@@ -365,7 +413,7 @@ function draw(){
 // إضافة صديق بالضغط على اسمه داخل الغرفة
 $('players').addEventListener('click',e=>{
   const chip=e.target.closest('.chip');
-  if(chip&&chip.dataset.id&&chip.dataset.id!==me)actions(chip.textContent,[['إضافة صديق',()=>request(chip.dataset.id)]]);
+  if(chip&&chip.dataset.id&&chip.dataset.id!==me)actions(chip.textContent,[['إضافة صديق',()=>request(chip.dataset.id)],['حظر',()=>block(chip.dataset.id,chip.textContent)],['إبلاغ',()=>report(chip.dataset.id,chip.textContent)]]);
 });
 // متابعة دردشة الغرفة لإظهار عدد الرسائل الجديدة
 setInterval(()=>{
