@@ -249,7 +249,7 @@ a.ghost{color:inherit;text-decoration:underline;align-self:center}
   </section>
 
   <section id="room" hidden>
-    <div class="top"><button class="ghost" id="leave">خروج</button><span class="pill" id="net"></span></div>
+    <div class="top"><button class="ghost" id="leave">خروج</button><button class="ghost" id="del" hidden>حذف الغرفة</button><span class="pill" id="net"></span></div>
     <div class="ticket">
       <span>رمز الغرفة</span>
       <div class="digits" id="digits"></div>
@@ -584,9 +584,24 @@ const ludo={id:'ludo',name:'ليدو',rules:'تحتاج إلى ٦ لإخراج �
 const GAMES=[xo,bus,ludo,...MORE];
 const gameById=id=>GAMES.find(g=>g.id===id);
 
+const R_=(x,y,w,h,f,r=4)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`;
+const C_=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const P_=(d,c,w=5)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const T_=(x,y,t,s=30)=>`<text x="${x}" y="${y}" font-size="${s}" font-weight="800" text-anchor="middle" fill="#222">${t}</text>`;
+const ART={
+  xo:R_(4,4,56,56,'#fff',12)+P_('M24 9v46M42 9v46M9 24h46M9 42h46','#ccd',3)+P_('M11 11l8 8m0-8-8 8','#e5484d')+P_('M47 47l8 8m0-8-8 8','#e5484d')+'<circle cx="33" cy="33" r="5" fill="none" stroke="#3b82f6" stroke-width="4"/>',
+  bus:R_(5,12,54,36,'#ffc83d',9)+R_(11,19,12,12,'#bfe6ff')+R_(26,19,12,12,'#bfe6ff')+R_(41,19,12,12,'#bfe6ff')+R_(5,37,54,4,'#e5484d',0)+C_(18,49,7,'#222')+C_(46,49,7,'#222'),
+  ludo:R_(4,4,26,26,'#e5484d')+R_(34,4,26,26,'#2fb45a')+R_(4,34,26,26,'#3b82f6')+R_(34,34,26,26,'#ffc83d')+R_(21,21,22,22,'#fff',6)+C_(32,32,4,'#222'),
+  know:P_('M32 55C-12 28 14-2 32 18 50-2 76 28 32 55Z','#fff',4)+C_(32,31,14,'#e5484d')+T_(32,40,'؟',24).replace('#222','#fff'),
+  rps:C_(18,20,14,'#fff')+C_(18,20,7,'#9aa')+R_(36,6,22,28,'#fff')+P_('M41 14h12M41 21h12','#9aa',3)+P_('M22 40l24 18M42 40L18 58','#fff')+C_(16,57,5,'#e5484d')+C_(48,57,5,'#e5484d'),
+  snakes:P_('M10 58L30 8M24 60L44 10M15 46l14 5M20 33l14 5M25 20l14 5','#fff',4)+P_('M52 12C32 20 64 36 44 44S50 58 58 54','#1f9d55',8)+C_(52,12,7,'#1f9d55')+C_(54,10,2,'#fff'),
+  dots:R_(14,14,18,18,'#ffc83d',0)+P_('M14 14h36M14 14v36M14 32h18V14','#fff')+[14,32,50].map(x=>[14,32,50].map(y=>C_(x,y,5,'#222')).join('')).join(''),
+  guess:R_(5,8,54,48,'#fff',8)+C_(20,23,6,'#ffc83d')+P_('M10 49l16-17 11 11 8-8 10 14','#2fb45a')+C_(46,20,12,'#8b5cf6')+T_(46,26,'?',18).replace('#222','#fff')
+};
+const art=id=>`<img alt="" width="48" height="48" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+ART[id]+'</svg>')}">`;
 function card(g,tag,disabled,onclick){
   const b=document.createElement('button');b.className='game';b.disabled=disabled;
-  b.innerHTML=`<span class="ico" style="background:${g.color}" aria-hidden="true">${g.icon}</span><span class="t"><b>${g.name}</b><small>${g.desc}</small></span><span class="tag">${tag}</span>`;
+  b.innerHTML=`<span class="ico" style="background:${g.color}" aria-hidden="true">${ART[g.id]?art(g.id):g.icon}</span><span class="t"><b>${g.name}</b><small>${g.desc}</small></span><span class="tag">${tag}</span>`;
   b.onclick=onclick;return b;
 }
 
@@ -621,8 +636,10 @@ const warn=e=>console.warn(e.message);
 function connect(code,role,onMsg,onState){
   const D=F.D,off=[],seen={};
   let ready=false,state=null,hadHost=false,firstReact=true;
-  const listen=(path,fn,how=D.onValue)=>off.push(how(roomRef(code,path),fn,warn));
+  const listen=(path,fn,how=D.onValue)=>off.push(how(roomRef(code,path),fn,e=>{warn(e);if(role!=='host'&&/permission/i.test(e.message))onMsg({k:'denied'})}));
   off.push(D.onValue(D.ref(F.db,'.info/connected'),s=>{ready=s.val()===true;onState(ready)}));
+  listen('ref',s=>onMsg({k:'ref',id:s.val()}));
+  if(role!=='host')listen('banned/'+F.uid,s=>{if(s.val())onMsg({k:'kicked'})});
   if(role==='host'){
     listen('inbox',snap=>{
       const v=snap.val(),m=v&&parse(v.m);
@@ -631,9 +648,10 @@ function connect(code,role,onMsg,onState){
     },D.onChildAdded);
   }else{
     const got=()=>{if(state){const room=parse(state);if(room)onMsg({k:'state',room})}};
-    listen('host',s=>{if(s.exists())hadHost=true;else if(hadHost)onMsg({k:'closed'})});
+    D.onValue(D.ref(F.db,'.info/serverTimeOffset'),s=>{if(S)S.offset=s.val()||0},{onlyOnce:true});
+    listen('host',s=>{if(s.exists())hadHost=true;else onMsg({k:'closed'})});
     listen('state',s=>{state=s.val();got()});
-    listen('t',got);                      // نبضة إن صاحب الغرفة موجود
+    listen('t',s=>{onMsg({k:'t',t:s.val()});got()});                      // نبضة إن صاحب الغرفة موجود
   }
   listen('react',snap=>{
     snap.forEach(c=>{
@@ -648,7 +666,7 @@ function connect(code,role,onMsg,onState){
       let p;
       if(o.k==='state')p=D.update(roomRef(code),{state:JSON.stringify(o.room),t:D.serverTimestamp()});
       else if(o.k==='react')p=D.set(roomRef(code,'react/'+F.uid),{e:o.e,t:D.serverTimestamp()});
-      else if(o.k==='closed')p=D.remove(roomRef(code));
+      else if(o.k==='free')p=D.remove(roomRef(code,'ref'));
       else if(o.k!=='full')p=D.push(roomRef(code,'inbox'),{u:F.uid,m:JSON.stringify(o)});
       if(p)p.catch(warn);
     },
@@ -668,12 +686,15 @@ const store={
   set(k,v){try{sessionStorage.setItem(k,v)}catch{}},
   del(k){try{sessionStorage.removeItem(k)}catch{}}
 };
-const save=()=>{if(S)store.set('lpd',JSON.stringify({role:S.role,code:S.code,id:S.id,name:S.name,room:S.room}))};
+const save=()=>{if(S)store.set('lpd',JSON.stringify({role:S.role,code:S.code,id:S.id,name:S.name,owner:S.owner,room:S.room}))};
 const clean=n=>String(n||'').trim().slice(0,14);
 const myName=fallback=>{const n=clean($('name').value);try{localStorage.setItem('lpdName',n)}catch{}return n||fallback};
 
 function openRoom(session){
   S={seen:{},joined:session.role==='host',hostAt:0,since:Date.now(),online:false,...session};
+  link();save();render();
+}
+function link(){
   const me=S;
   S.link=connect(S.code,S.role,m=>{if(S===me)receive(m)},up=>{
     if(S!==me)return;
@@ -681,7 +702,39 @@ function openRoom(session){
     if(up){S.since=Date.now();if(S.role==='guest')hello();else publish()}
     render();
   });
-  save();render();
+}
+function setRole(role){S.link.close();S.role=role;S.hostAt=Date.now();link()}
+// الحَكَم: صاحب الغرفة، ولو مش موجود أول صديق جواها
+async function claim(){
+  const me=S;
+  if(me.claiming)return;
+  me.claiming=true;
+  try{
+    const room=parse((await F.D.get(roomRef(me.code,'state'))).val());
+    if(S!==me||!room)return;
+    const prev=me.ref;
+    await F.D.update(roomRef(me.code),{ref:F.uid,t:F.D.serverTimestamp()});
+    if(S!==me)return;
+    me.ref=F.uid;me.joined=true;me.room=room;setRole('host');
+    if(!me.owner&&prev&&prev!==me.id){const i=room.players.findIndex(p=>p.id===prev);if(i>=0)vacate(i)}
+    let p=room.players.find(x=>x.id===me.id);
+    if(!p){
+      let i=room.players.findIndex(x=>!x.id);
+      if(i<0)i=room.players.length<MAX?room.players.length:MAX-1;
+      if(room.players[i]&&room.players[i].id)vacate(i);
+      while(room.players.length<i)room.players.push(EMPTY());
+      room.players[i]={id:me.id,name:me.name,on:true};
+    }else p.on=true;
+    for(const x of room.players)if(x.id)me.seen[x.id]=Date.now();
+    changed();
+  }catch(e){warn(e)}
+  finally{me.claiming=false}
+}
+function kick(id){
+  if(!S||!S.owner||S.role!=='host'||id===S.id)return;
+  F.D.set(roomRef(S.code,'banned/'+id),true).catch(warn);
+  const i=S.room.players.findIndex(p=>p.id===id);
+  if(i>=0){vacate(i);changed()}
 }
 const hello=()=>S.link.send({k:'hello',id:S.id,name:S.name});
 const publish=()=>S.link.send({k:'state',room:S.room});
@@ -704,6 +757,10 @@ function vacate(i){
 }
 function receive(m){
   if(m.k==='react'){if(S.room&&m.id!==S.id){const p=S.room.players.find(x=>x.id===m.id);if(p&&REACTS.includes(m.e))float(m.e,p.name)}return}
+  if(m.k==='t'){S.t=m.t;return}
+  if(m.k==='ref'){S.ref=m.id;if(S.role==='host'&&m.id!==F.uid)setRole('guest');if(S.role==='guest'&&S.owner&&S.online)claim();return}
+  if(m.k==='denied'){leave('الغرفة دلوقتي مش متاحة ليك: صاحبها مش موجود أو طردك');return}
+  if(m.k==='kicked'){leave('مالك الغرفة طردك');return}
   if(S.role==='host'){
     if(typeof m.id!=='string'||!m.id||m.id===S.id)return;
     const r=S.room,p=r.players.find(x=>x.id===m.id);
@@ -713,7 +770,7 @@ function receive(m){
       let i=r.players.findIndex(x=>!x.id);
       if(i<0&&r.players.length<MAX)i=r.players.length;
       if(i<0){                       // مليانة: ناخد مكان حد فصل
-        const off=r.players.findIndex((x,j)=>j>0&&!x.on);
+        const off=r.players.findIndex(x=>x.id!==S.id&&!x.on);
         if(off<0){S.link.send({k:'full',to:m.id});return}
         vacate(off);i=off;
       }
@@ -792,9 +849,10 @@ setInterval(()=>{
   if(!S)return;
   if(!S.online){render();return}
   if(S.role==='host'){
-    for(const p of S.room.players.slice(1))if(p.id&&p.on&&Date.now()-(S.seen[p.id]||0)>10000)p.on=false;
+    for(const p of S.room.players)if(p.id&&p.id!==S.id&&p.on&&Date.now()-(S.seen[p.id]||0)>10000)p.on=false;
     publish();
-  }else if(S.joined&&Date.now()-S.hostAt<8000){S.link.send({k:'ping',id:S.id,name:S.name})}
+  }else if(S.owner||S.ref===null||S.ref===F.uid||(S.t&&Date.now()+(S.offset||0)-S.t>18000)){claim()}
+  else if(S.joined&&Date.now()-S.hostAt<8000){S.link.send({k:'ping',id:S.id,name:S.name})}
   else hello();
   render();
 },2500);
@@ -811,7 +869,11 @@ document.addEventListener('visibilitychange',()=>{
 
 function leave(message){
   if(S){
-    S.link.send(S.role==='host'?{k:'closed'}:{k:'bye',id:S.id});
+    if(S.role==='host'){
+      const i=S.room.players.findIndex(p=>p.id===S.id);
+      if(i>=0)vacate(i);
+      publish();S.link.send({k:'free'});
+    }else S.link.send({k:'bye',id:S.id});
     const link=S.link;setTimeout(()=>link.close(),200);
   }
   S=null;L=null;store.del('lpd');$('stage').innerHTML='';
@@ -866,13 +928,14 @@ function render(){
   const count=r?r.players.filter(p=>p.on).length:0;
   // صاحب الغرفة استعداده هو إنه يبدأ، والباقي لازم يضغطوا استعداد
   const meP=r&&r.players.find(p=>p.id===S.id);
-  const waitingFor=r?r.players.slice(1).filter(p=>p.id&&p.on&&!p.ready).map(p=>p.name):[];
+  const waitingFor=r?r.players.filter(p=>p.id&&p.id!==S.id&&p.on&&!p.ready).map(p=>p.name):[];
   const canStart=count>=2&&!waitingFor.length;
+  $('del').hidden=!S.owner;
   $('ready').hidden=host||!S.joined||!meP;
   if(meP){$('ready').textContent=meP.ready?'إلغاء الاستعداد':'استعداد';$('ready').className='btn'+(meP.ready?' on':'')}
   $('roomMsg').textContent=
     !S.joined?(Date.now()-S.since>10000?'لا يوجد رد. تأكد من الرمز ومن أن مالك الغرفة يفتح الصفحة.':''):
-    count<2?'شارك الرمز وأبقِ الصفحة مفتوحة':
+    count<2?'شارك الرمز مع أصحابك':
     host?(canStart?'الكل جاهز، اختر لعبة':'في انتظار استعداد: '+waitingFor.join('، ')):
     meP&&meP.ready?'في انتظار أن يبدأ مالك الغرفة':'اضغط استعداد';
   // الكروت بتترسم من جديد بس لما حاجة تتغير، عشان الضغطة متضيعش
@@ -904,7 +967,19 @@ async function online(job){
   busy=false;
 }
 const randomCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+const userRoom=()=>F.D.ref(F.db,'users/'+F.uid+'/room');
+async function myRoom(){
+  const code=(await F.D.get(userRoom())).val();
+  return code&&(await F.D.get(roomRef(code,'host'))).val()===F.uid?code:null;
+}
+const enterMine=code=>openRoom({role:'guest',owner:true,code,id:F.uid,name:myName('مالك الغرفة'),room:null});
+async function showMine(){
+  try{const code=await myRoom();$('create').textContent=code?'ادخل غرفتي '+code:createLabel}catch(e){warn(e)}
+}
+const createLabel=$('create').textContent;
 $('create').onclick=()=>online(async()=>{
+  const old=await myRoom();
+  if(old)return enterMine(old);
   const name=myName('مالك الغرفة'),id=F.uid;
   let code,error;
   for(let i=0;i<3;i++){            // لو الكود محجوز نجرب غيره
@@ -912,17 +987,29 @@ $('create').onclick=()=>online(async()=>{
     try{await F.D.set(roomRef(code,'host'),id);error=null;break}catch(e){error=e}
   }
   if(error)throw error;
-  await F.D.remove(roomRef(code,'inbox')).catch(warn);
-  await F.D.remove(roomRef(code,'chat')).catch(warn);
-  await F.D.set(roomRef(code,'t'),F.D.serverTimestamp());
-  openRoom({role:'host',code,id,name,room:{players:[{id,name,on:true}],game:null,data:null,dataFor:null}});
+  const room={players:[{id,name,on:true}],game:null,data:null,dataFor:null};
+  await F.D.update(roomRef(code),{ref:id,state:JSON.stringify(room),t:F.D.serverTimestamp(),inbox:null,chat:null,banned:null});
+  await F.D.set(userRoom(),code);
+  enterMine(code);showMine();
 });
+let delAt=0;
+$('del').onclick=async()=>{
+  if(!S||!S.owner)return;
+  if(Date.now()-delAt>4000){delAt=Date.now();$('del').textContent='اضغط تاني للتأكيد';setTimeout(()=>$('del').textContent='حذف الغرفة',4000);return}
+  try{
+    await F.D.remove(roomRef(S.code));await F.D.remove(userRoom());
+    S.link.close();S=null;store.del('lpd');$('msg').textContent='تم حذف الغرفة';render();showMine();
+  }catch(e){warn(e)}
+};
 $('joinForm').onsubmit=e=>{
   e.preventDefault();
   const code=$('code').value;
   if(!/^[1-9]\d{5}$/.test(code)){$('msg').textContent='الرمز يتكون من 6 أرقام';return}
   online(async()=>{
-    if((await F.D.get(roomRef(code,'host'))).val()===F.uid){$('msg').textContent='لا يمكنك الانضمام إلى غرفتك من الجهاز نفسه';return}
+    const owner=(await F.D.get(roomRef(code,'host'))).val();
+    if(!owner){$('msg').textContent='لا توجد غرفة بهذا الرمز';return}
+    if(owner===F.uid)return enterMine(code);
+    try{await F.D.get(roomRef(code,'state'))}catch{$('msg').textContent='صاحب الغرفة مش موجود، ودخولها دلوقتي لأصحابه بس';return}
     openRoom({role:'guest',code,id:F.uid,name:myName('ضيف'),room:null});
   });
 };
@@ -957,7 +1044,7 @@ try{$('name').value=localStorage.getItem('lpdName')||''}catch{}
 if(/^#[1-9]\d{5}$/.test(location.hash))$('code').value=location.hash.slice(1);
 // لو الموبايل عمل reload للصفحة، نرجع لنفس الغرفة
 let old=null;try{old=JSON.parse(store.get('lpd'))}catch{}
-if(old&&/^\d{6}$/.test(old.code))online(()=>{if(old.id===F.uid)openRoom(old)});
+if(old&&/^\d{6}$/.test(old.code))online(()=>{if(old.id===F.uid)openRoom({...old,role:'guest'})});
 </script>
 <script src="social.js"></script>
 </body>

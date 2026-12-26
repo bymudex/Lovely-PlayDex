@@ -101,7 +101,7 @@ async function start(){
     D.onValue(R('notes/'+me),s=>{notes=Object.fromEntries(Object.entries(s.val()||{}).filter(([k])=>!hidden.includes(k)));handleNotes();draw()},fail);
     myCode=(await D.get(R('users/'+me+'/fc'))).val()||await newCode();
     codeText.textContent=myCode;
-    started=true;draw();
+    started=true;draw();showMine();
   }catch(e){fail(e)}
   starting=false;
 }
@@ -628,6 +628,7 @@ function drawFriends(){
     row.append(label,button('دردشة','yes',()=>show('friends',uid)),
       S?button('دعوة','ghost',()=>note(uid,'invite',{code:S.code}).then(()=>toast('تم إرسال الدعوة')).catch(fail))
        :button('طلب انضمام','ghost',()=>note(uid,'join').then(()=>toast('تم إرسال طلب الانضمام')).catch(fail)),
+      ...(users[uid]?.room?[button('دخول غرفته','yes',()=>join(String(users[uid].room)))]:[]),
       button('حذف','ghost del',()=>removeFriend(uid)),
       button('المزيد','ghost',()=>actions(userName(uid),[['حظر',()=>block(uid,userName(uid))],['إبلاغ',()=>report(uid,userName(uid))]])));
     return row;
@@ -652,7 +653,7 @@ function draw(){
 // إضافة صديق بالضغط على اسمه داخل الغرفة
 $('players').addEventListener('click',e=>{
   const chip=e.target.closest('.chip');
-  if(chip&&chip.dataset.id&&chip.dataset.id!==me)actions(chip.textContent,[['إضافة صديق',()=>request(chip.dataset.id)],['حظر',()=>block(chip.dataset.id,chip.textContent)],['إبلاغ',()=>report(chip.dataset.id,chip.textContent)]]);
+  if(chip&&chip.dataset.id&&chip.dataset.id!==me)actions(chip.textContent,[...(S&&S.owner?[['طرد من الغرفة',()=>kick(chip.dataset.id)]]:[]),['إضافة صديق',()=>request(chip.dataset.id)],['حظر',()=>block(chip.dataset.id,chip.textContent)],['إبلاغ',()=>report(chip.dataset.id,chip.textContent)]]);
 });
 // متابعة دردشة الغرفة لإظهار عدد الرسائل الجديدة
 setInterval(()=>{
